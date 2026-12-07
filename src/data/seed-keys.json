@@ -1,0 +1,11 @@
+[
+  { "code": "BR001-VLT-A", "name": "Main Vault Key A", "unit": "BR001", "dual": true },
+  { "code": "BR001-VLT-B", "name": "Main Vault Key B", "unit": "BR001", "dual": true },
+  { "code": "BR001-CSH-01", "name": "Cash Cabinet", "unit": "BR001", "dual": false },
+  { "code": "BR001-ATM-01", "name": "ATM Cassette Room", "unit": "BR001", "dual": false },
+  { "code": "BR001-ENT-01", "name": "Front Entrance", "unit": "BR001", "dual": false },
+  { "code": "BR002-VLT-A", "name": "Vault Key A", "unit": "BR002", "dual": true },
+  { "code": "BR002-VLT-B", "name": "Vault Key B", "unit": "BR002", "dual": true },
+  { "code": "BR002-ENT-01", "name": "Front Entrance", "unit": "BR002", "dual": false },
+  { "code": "DP010-SRV-01", "name": "Server Room", "unit": "DP010", "dual": false }
+]
