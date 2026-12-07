@@ -31,7 +31,7 @@ export function Overview() {
     )
 
   const figures = [
-    { label: 'Out of storage', value: out.length },
+    { label: 'In use', value: out.length },
     { label: 'In storage', value: active.length - out.length },
     { label: 'Pending transfers', value: transfers.length },
     { label: 'Overdue', value: overdue.length, alert: overdue.length > 0 },

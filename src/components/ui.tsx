@@ -43,7 +43,7 @@ export function KeyBadge({ item, now }: { item: BankKey; now?: Date }) {
   if (item.status === 'retired') return <Badge tone="neutral">Retired</Badge>
   if (isOverdue(item, now)) return <Badge tone="danger">Overdue</Badge>
   if (item.transferToId) return <Badge tone="warn">Transfer pending</Badge>
-  if (item.holderId) return <Badge tone="info">Out of storage</Badge>
+  if (item.holderId) return <Badge tone="info">In use</Badge>
   return <Badge tone="ok">In storage</Badge>
 }
 
