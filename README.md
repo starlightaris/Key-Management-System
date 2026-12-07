@@ -80,6 +80,14 @@ search and branch filters apply. The file opens in Excel.
 - A user holding a key cannot be deactivated.
 - Employees handle only their own branch's keys.
 
+## Hosting
+
+`.github/workflows/deploy.yml` tests, builds and publishes the site to GitHub Pages
+on every push to `master`. One-time setup: in the repository, **Settings > Pages >
+Build and deployment > Source: GitHub Actions**.
+
+Site address: https://starlightaris.github.io/Key-Management-System/
+
 ## Notes
 
 - The camera needs `localhost` or HTTPS. To use it on a phone, host the output of
