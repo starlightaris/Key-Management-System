@@ -31,6 +31,8 @@ Demo values only. The sign-in screen can fill them in for you.
 
 ## Test QR codes
 
+The app shows only the QR and key name. The codes below are the image file names.
+
 - In the app: **Test QR codes** on the sign-in screen (printable).
 - As image files: the `test-qr` folder. Recreate with `npm run qr`.
 
@@ -52,9 +54,9 @@ is the only way to check a key in or out, so have one of these ready.
 
 Open two tabs: each tab has its own sign-in, and both share the same data.
 
-1. **Accept a handover.** As EMP101, press Take key, show `CFB-CSH-01`, then Accept.
+1. **Accept a handover.** As EMP101, press Take key, show the Cash Cabinet QR, then Accept.
    The sample handover expires 10 minutes after a reset, so reset just before.
-2. **Dual custody.** As EMP101, press Take key and show `CFB-VLT-B`. Taking it is refused.
+2. **Dual custody.** As EMP101, press Take key and show the Main Vault Key B QR. Taking it is refused.
 3. **New user.** Request access, then approve it as ADM001.
 4. **New key.** As an employee, request a key. As ADM001, approve it and print its tag.
 5. **Accountability.** As ADM001, open Overview, then any key to see its history.

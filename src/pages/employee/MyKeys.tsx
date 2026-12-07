@@ -81,7 +81,7 @@ export function MyKeys() {
                     <button type="button" className="row-main" onClick={() => setOpen(k.code)}>
                       <span className="cell-title">{k.name}</span>
                       <span className="cell-sub">
-                        <span className="mono">{k.code}</span> · since {formatWhen(k.heldSince!, now)}
+                        Since {formatWhen(k.heldSince!, now)}
                         {k.transferToId && (
                           <>
                             {' '}

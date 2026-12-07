@@ -39,7 +39,6 @@ export function KeyTable({
               <button type="button" className="link-btn">
                 {k.name}
               </button>
-              <span className="cell-sub mono">{k.code}</span>
             </td>
             {showUnit && <td data-label="Branch">{findUnit(k.unit).name}</td>}
             <td data-label="Responsible">{k.holderId ? userName(db, k.holderId) : <span className="muted">—</span>}</td>

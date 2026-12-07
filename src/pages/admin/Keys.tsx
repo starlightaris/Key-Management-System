@@ -72,7 +72,7 @@ export function Keys() {
     (k) =>
       (k.status === 'active' || k.status === 'retired') &&
       (!unit || k.unit === unit) &&
-      (!query || `${k.name} ${k.code} ${k.holderId ? userName(db, k.holderId) : ''}`.toLowerCase().includes(query)),
+      (!query || `${k.name} ${k.holderId ? userName(db, k.holderId) : ''}`.toLowerCase().includes(query)),
   )
 
   return (
@@ -103,7 +103,7 @@ export function Keys() {
             <input
               className="input search"
               type="search"
-              placeholder="Search key, code or holder"
+              placeholder="Search key or holder"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label="Search keys"

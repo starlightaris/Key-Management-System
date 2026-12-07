@@ -1,7 +1,6 @@
 import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { PageHead } from '../../components/ui'
-import { findKey } from '../../data/rules'
 import { useDB, useNow } from '../../data/store'
 import { findUnit, UNITS } from '../../data/units'
 import { downloadCsv, eventUnit, logToCsv } from '../../lib/csv'
@@ -16,11 +15,10 @@ export function Activity() {
   const query = search.trim().toLowerCase()
   const rows = db.events
     .map((e) => {
-      const key = e.keyCode ? findKey(db, e.keyCode) : undefined
-      return { event: e, key, unit: eventUnit(db, e), text: describeEvent(db, e) }
+      return { event: e, unit: eventUnit(db, e), text: describeEvent(db, e) }
     })
     .filter(
-      (r) => (!unit || r.unit === unit) && (!query || `${r.text} ${r.key?.code ?? ''}`.toLowerCase().includes(query)),
+      (r) => (!unit || r.unit === unit) && (!query || r.text.toLowerCase().includes(query)),
     )
 
   /** Exports what is on screen, so the search and branch filters apply. */
@@ -80,11 +78,10 @@ export function Activity() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ event, key, unit: code, text }) => (
+                {rows.map(({ event, unit: code, text }) => (
                   <tr key={event.id}>
                     <td>
                       <span className="cell-title">{text}</span>
-                      {key && <span className="cell-sub mono">{key.code}</span>}
                     </td>
                     <td data-label="Branch">{findUnit(code).name}</td>
                     <td data-label="Verified by">

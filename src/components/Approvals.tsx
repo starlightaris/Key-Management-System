@@ -46,7 +46,7 @@ export function KeyRequest({ item }: { item: BankKey }) {
       <div className="row-main">
         <span className="cell-title">{item.name}</span>
         <span className="cell-sub">
-          New key · <span className="mono">{item.code}</span> · {findUnit(item.unit).name}
+          New key · {findUnit(item.unit).name}
         </span>
         <span className="cell-sub">
           Requested by {userName(db, item.requestedById)} · {formatWhen(item.createdAt)}

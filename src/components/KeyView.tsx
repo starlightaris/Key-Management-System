@@ -44,7 +44,7 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
   if (!key)
     return (
       <p className="error" role="alert">
-        No key is registered with the code <span className="mono">{code}</span>.
+        This QR code doesn’t match a registered key.
       </p>
     )
 
@@ -183,7 +183,7 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
         <div>
           <h3>{key.name}</h3>
           <p className="muted small">
-            <span className="mono">{key.code}</span> · {findUnit(key.unit).name}
+            {findUnit(key.unit).name}
             {key.dualGroup && ' · Dual custody'}
           </p>
         </div>

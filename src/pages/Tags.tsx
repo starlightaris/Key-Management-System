@@ -33,7 +33,6 @@ export function Tags() {
           <figure className="tag" key={k.code} style={{ margin: 0 }}>
             <QrImage code={k.code} />
             <strong>{k.name}</strong>
-            <span className="mono">{k.code}</span>
             <span className="small muted">{findUnit(k.unit).name}</span>
           </figure>
         ))}
