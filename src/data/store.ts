@@ -8,7 +8,7 @@ import { expireTransfers, type Result } from './rules'
 import { createSeed } from './seed'
 import type { DB, User } from './types'
 
-const DB_KEY = 'keytrack.db.v2'
+const DB_KEY = 'keytrack.db.v3'
 const SESSION_KEY = 'keytrack.session'
 
 const listeners = new Set<() => void>()

@@ -1,13 +1,17 @@
+import branches from './branches.json'
 import type { Unit } from './types'
 
-export const UNITS: Unit[] = [
-  { code: 'BR001', name: 'Main Street Branch', closes: '17:00' },
-  { code: 'BR002', name: 'Lakeside Branch', closes: '17:00' },
-  { code: 'DP010', name: 'IT Department', closes: '18:00' },
-]
+/** Used for every branch. A key still out after this is overdue. */
+const CLOSING_TIME = '17:00'
 
-export const HEAD_OFFICE: Unit = { code: 'HO000', name: 'Head Office', closes: '18:00' }
+/** Branches from the bank's list, keyed by abbreviation. */
+export const UNITS: Unit[] = Object.entries(branches).map(([code, name]) => ({ code, name, closes: CLOSING_TIME }))
+
+/** Admins belong here. It is not a branch, so it cannot be picked. */
+export const HEAD_OFFICE: Unit = { code: 'HO', name: 'Head Office', closes: CLOSING_TIME }
+
+const byCode = new Map([HEAD_OFFICE, ...UNITS].map((u) => [u.code, u]))
 
 export function findUnit(code: string): Unit {
-  return [...UNITS, HEAD_OFFICE].find((u) => u.code === code) ?? { code, name: code, closes: '17:00' }
+  return byCode.get(code) ?? { code, name: code, closes: CLOSING_TIME }
 }

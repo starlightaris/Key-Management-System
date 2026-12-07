@@ -61,14 +61,14 @@ export function Register() {
           <Field label="Staff email">
             <input {...bind('email')} type="email" autoComplete="email" />
           </Field>
-          <Field label="Branch / department code">
+          <Field label="Branch">
             <select {...bind('unit')}>
               <option value="" disabled>
                 Select
               </option>
               {UNITS.map((u) => (
                 <option key={u.code} value={u.code}>
-                  {u.code} · {u.name}
+                  {u.name}
                 </option>
               ))}
             </select>

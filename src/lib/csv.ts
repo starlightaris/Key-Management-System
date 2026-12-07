@@ -9,7 +9,7 @@ const HEADINGS = [
   'Event',
   'Key code',
   'Key name',
-  'Branch / department',
+  'Branch',
   'Done by',
   'Done by staff ID',
   'Other person',

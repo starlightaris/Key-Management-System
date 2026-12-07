@@ -13,7 +13,7 @@ function RegisterKey({ onClose }: { onClose: () => void }) {
   const admin = useCurrentUser()!
   const toast = useToast()
   const [name, setName] = useState('')
-  const [unit, setUnit] = useState(UNITS[0].code)
+  const [unit, setUnit] = useState('')
   const [dual, setDual] = useState(false)
   const [error, setError] = useState('')
 
@@ -31,11 +31,14 @@ function RegisterKey({ onClose }: { onClose: () => void }) {
         <Field label="Key name">
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
         </Field>
-        <Field label="Branch / department">
-          <select className="input" value={unit} onChange={(e) => setUnit(e.target.value)}>
+        <Field label="Branch">
+          <select className="input" value={unit} onChange={(e) => setUnit(e.target.value)} required>
+            <option value="" disabled>
+              Select
+            </option>
             {UNITS.map((u) => (
               <option key={u.code} value={u.code}>
-                {u.code} · {u.name}
+                {u.name}
               </option>
             ))}
           </select>

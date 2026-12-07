@@ -74,7 +74,7 @@ export function Activity() {
               <thead>
                 <tr>
                   <th>Event</th>
-                  <th>Branch / department</th>
+                  <th>Branch</th>
                   <th>Verified by</th>
                   <th>When</th>
                 </tr>

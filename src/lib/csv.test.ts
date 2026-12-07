@@ -20,10 +20,10 @@ describe('log export', () => {
   it('neutralises spreadsheet formulas and escapes quotes', () => {
     const risky = {
       ...db,
-      keys: db.keys.map((k) => (k.code === 'BR001-ATM-01' ? { ...k, name: '=HYPERLINK("x")' } : k)),
+      keys: db.keys.map((k) => (k.code === 'CFB-ATM-01' ? { ...k, name: '=HYPERLINK("x")' } : k)),
     }
     const row = logToCsv(risky, [
-      { id: '1', at: new Date().toISOString(), type: 'checkout', actorId: 'EMP102', keyCode: 'BR001-ATM-01' },
+      { id: '1', at: new Date().toISOString(), type: 'checkout', actorId: 'EMP102', keyCode: 'CFB-ATM-01' },
     ]).split('\r\n')[1]
     expect(row).toContain(`"'=HYPERLINK(""x"")"`)
   })

@@ -71,7 +71,7 @@ export function Users() {
                 <thead>
                   <tr>
                     <th>Employee</th>
-                    <th>Branch / department</th>
+                    <th>Branch</th>
                     <th>Keys held</th>
                     <th>Status</th>
                     <th aria-label="Actions" />

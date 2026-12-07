@@ -26,7 +26,7 @@ export function KeyTable({
       <thead>
         <tr>
           <th>Key</th>
-          {showUnit && <th>Branch / department</th>}
+          {showUnit && <th>Branch</th>}
           <th>Responsible</th>
           <th>Since</th>
           <th>Status</th>

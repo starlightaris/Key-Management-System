@@ -37,11 +37,11 @@ export function Requests() {
             required
           />
         </Field>
-        <Field label="Branch / department">
+        <Field label="Branch">
           <select className="input" value={unit} onChange={(e) => setUnit(e.target.value)}>
             {UNITS.map((u) => (
               <option key={u.code} value={u.code}>
-                {u.code} · {u.name}
+                {u.name}
               </option>
             ))}
           </select>

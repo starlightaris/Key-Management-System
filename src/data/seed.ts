@@ -1,6 +1,6 @@
 import seedKeys from './seed-keys.json'
 import type { BankKey, DB, LogEvent, Role, User, UserStatus } from './types'
-import { findUnit } from './units'
+import { findUnit, HEAD_OFFICE } from './units'
 
 /*
  * DEMO DATA ONLY. These accounts and passwords exist to try the app out and
@@ -8,14 +8,6 @@ import { findUnit } from './units'
  */
 export const DEMO_ADMIN_PASSWORD = 'Admin@123'
 export const DEMO_STAFF_PASSWORD = 'Staff@123'
-
-/** Accounts offered on the sign-in screen. */
-export const DEMO_ACCOUNTS = [
-  { staffNo: 'ADM001', password: DEMO_ADMIN_PASSWORD, label: 'Admin, Head Office' },
-  { staffNo: 'EMP101', password: DEMO_STAFF_PASSWORD, label: 'Nadia, Main Street' },
-  { staffNo: 'EMP102', password: DEMO_STAFF_PASSWORD, label: 'Kasun, Main Street' },
-  { staffNo: 'EMP201', password: DEMO_STAFF_PASSWORD, label: 'Dinesh, Lakeside' },
-]
 
 function user(
   staffNo: string,
@@ -39,6 +31,27 @@ function user(
   }
 }
 
+/** The two branches the sample data uses, by abbreviation. */
+const [FIRST, SECOND] = ['CFB', 'KDY']
+
+const PEOPLE: [staffNo: string, name: string, unit: string][] = [
+  ['EMP101', 'Nadia Perera', FIRST],
+  ['EMP102', 'Kasun Silva', FIRST],
+  ['EMP103', 'Amara Fernando', FIRST],
+  ['EMP201', 'Dinesh Kumar', SECOND],
+  ['EMP202', 'Farah Nazeer', SECOND],
+]
+
+/** Accounts offered on the sign-in screen. */
+export const DEMO_ACCOUNTS = [
+  { staffNo: 'ADM001', password: DEMO_ADMIN_PASSWORD, label: 'Admin, Head Office' },
+  ...PEOPLE.filter(([id]) => ['EMP101', 'EMP102', 'EMP201'].includes(id)).map(([staffNo, name, unit]) => ({
+    staffNo,
+    password: DEMO_STAFF_PASSWORD,
+    label: `${name.split(' ')[0]}, ${findUnit(unit).name}`,
+  })),
+]
+
 const MINUTE = 60_000
 
 export function createSeed(now: Date = new Date()): DB {
@@ -57,15 +70,9 @@ export function createSeed(now: Date = new Date()): DB {
   }
 
   const users: User[] = [
-    user('ADM001', 'Ruwan Jayasuriya', 'HO000', 'active', joined, 'admin'),
-    user('EMP101', 'Nadia Perera', 'BR001', 'active', joined),
-    user('EMP102', 'Kasun Silva', 'BR001', 'active', joined),
-    user('EMP103', 'Amara Fernando', 'BR001', 'active', joined),
-    user('EMP104', 'Ishara Mendis', 'BR001', 'pending', ago(95).toISOString()),
-    user('EMP201', 'Dinesh Kumar', 'BR002', 'active', joined),
-    user('EMP202', 'Farah Nazeer', 'BR002', 'active', joined),
-    user('EMP203', 'Tharindu Bandara', 'BR002', 'deactivated', joined),
-    user('EMP301', 'Sanjay de Silva', 'DP010', 'active', joined),
+    user('ADM001', 'Ruwan Jayasuriya', HEAD_OFFICE.code, 'active', joined, 'admin'),
+    ...PEOPLE.map(([staffNo, name, unit]) => user(staffNo, name, unit, 'active', joined)),
+    user('EMP104', 'Ishara Mendis', FIRST, 'pending', ago(95).toISOString()),
   ]
 
   const keys: BankKey[] = seedKeys.map((k) => ({
@@ -84,9 +91,9 @@ export function createSeed(now: Date = new Date()): DB {
   }))
 
   keys.push({
-    code: 'BR001-K001',
+    code: `${FIRST}-K001`,
     name: 'Safe Deposit Room',
-    unit: 'BR001',
+    unit: FIRST,
     status: 'pending',
     dualGroup: null,
     holderId: null,
@@ -107,21 +114,21 @@ export function createSeed(now: Date = new Date()): DB {
     log({ at, type: 'checkout', actorId: holderId, keyCode: code, scanned: true })
   }
 
-  hold('BR001-VLT-A', 'EMP101', recent('BR001', 150))
-  hold('BR001-ENT-01', 'EMP102', recent('BR001', 180))
-  hold('BR001-CSH-01', 'EMP103', recent('BR001', 120))
-  hold('BR002-VLT-A', 'EMP201', recent('BR002', 160))
-  hold('BR002-VLT-B', 'EMP202', recent('BR002', 155))
-  hold('BR002-ENT-01', 'EMP201', ago(DAY + 120).toISOString())
+  hold(`${FIRST}-VLT-A`, 'EMP101', recent(FIRST, 150))
+  hold(`${FIRST}-ENT-01`, 'EMP102', recent(FIRST, 180))
+  hold(`${FIRST}-CSH-01`, 'EMP103', recent(FIRST, 120))
+  hold(`${SECOND}-VLT-A`, 'EMP201', recent(SECOND, 160))
+  hold(`${SECOND}-VLT-B`, 'EMP202', recent(SECOND, 155))
+  hold(`${SECOND}-ENT-01`, 'EMP201', ago(DAY + 120).toISOString())
 
-  const offered = keys.find((k) => k.code === 'BR001-CSH-01')!
+  const offered = keys.find((k) => k.code === `${FIRST}-CSH-01`)!
   // Offered just now, so there is time to try accepting it.
   offered.transferToId = 'EMP101'
   offered.transferSentAt = now.toISOString()
   log({ at: offered.transferSentAt, type: 'transfer-sent', actorId: 'EMP103', subjectId: 'EMP101', keyCode: offered.code })
 
   log({ at: ago(95).toISOString(), type: 'user-registered', actorId: 'EMP104', subjectId: 'EMP104' })
-  log({ at: ago(40).toISOString(), type: 'key-requested', actorId: 'EMP102', keyCode: 'BR001-K001' })
+  log({ at: ago(40).toISOString(), type: 'key-requested', actorId: 'EMP102', keyCode: `${FIRST}-K001` })
 
   events.sort((a, b) => b.at.localeCompare(a.at))
 

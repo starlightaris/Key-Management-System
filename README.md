@@ -22,14 +22,12 @@ Demo values only. The sign-in screen can fill them in for you.
 | Staff ID | Password    | Who                          |
 | -------- | ----------- | ---------------------------- |
 | ADM001   | `Admin@123` | Admin, Head Office           |
-| EMP101   | `Staff@123` | Nadia Perera, Main Street    |
-| EMP102   | `Staff@123` | Kasun Silva, Main Street     |
-| EMP103   | `Staff@123` | Amara Fernando, Main Street  |
-| EMP201   | `Staff@123` | Dinesh Kumar, Lakeside       |
-| EMP202   | `Staff@123` | Farah Nazeer, Lakeside       |
-| EMP301   | `Staff@123` | Sanjay de Silva, IT          |
+| EMP101   | `Staff@123` | Nadia Perera, Colombo Fort    |
+| EMP102   | `Staff@123` | Kasun Silva, Colombo Fort     |
+| EMP103   | `Staff@123` | Amara Fernando, Colombo Fort  |
+| EMP201   | `Staff@123` | Dinesh Kumar, Kandy       |
+| EMP202   | `Staff@123` | Farah Nazeer, Kandy       |
 | EMP104   | `Staff@123` | Waiting for approval         |
-| EMP203   | `Staff@123` | Deactivated                  |
 
 ## Test QR codes
 
@@ -38,15 +36,14 @@ Demo values only. The sign-in screen can fill them in for you.
 
 | Code         | Key               | Starting state                      |
 | ------------ | ----------------- | ----------------------------------- |
-| BR001-VLT-A  | Main Vault Key A  | Held by EMP101                      |
-| BR001-VLT-B  | Main Vault Key B  | In storage                          |
-| BR001-CSH-01 | Cash Cabinet      | EMP103 is transferring it to EMP101 |
-| BR001-ATM-01 | ATM Cassette Room | In storage                          |
-| BR001-ENT-01 | Front Entrance    | Held by EMP102                      |
-| BR002-VLT-A  | Vault Key A       | Held by EMP201                      |
-| BR002-VLT-B  | Vault Key B       | Held by EMP202                      |
-| BR002-ENT-01 | Front Entrance    | Held by EMP201, overdue             |
-| DP010-SRV-01 | Server Room       | In storage                          |
+| CFB-VLT-A  | Main Vault Key A  | Held by EMP101                      |
+| CFB-VLT-B  | Main Vault Key B  | In storage                          |
+| CFB-CSH-01 | Cash Cabinet      | EMP103 is transferring it to EMP101 |
+| CFB-ATM-01 | ATM Cassette Room | In storage                          |
+| CFB-ENT-01 | Front Entrance    | Held by EMP102                      |
+| KDY-VLT-A  | Vault Key A       | Held by EMP201                      |
+| KDY-VLT-B  | Vault Key B       | Held by EMP202                      |
+| KDY-ENT-01 | Front Entrance    | Held by EMP201, overdue             |
 
 Hold the QR up to the webcam from your phone, or print it at 4 cm or larger. Scanning
 is the only way to check a key in or out, so have one of these ready.
@@ -55,9 +52,9 @@ is the only way to check a key in or out, so have one of these ready.
 
 Open two tabs: each tab has its own sign-in, and both share the same data.
 
-1. **Accept a handover.** As EMP101, press Take key, show `BR001-CSH-01`, then Accept.
+1. **Accept a handover.** As EMP101, press Take key, show `CFB-CSH-01`, then Accept.
    The sample handover expires 10 minutes after a reset, so reset just before.
-2. **Dual custody.** As EMP101, press Take key and show `BR001-VLT-B`. Taking it is refused.
+2. **Dual custody.** As EMP101, press Take key and show `CFB-VLT-B`. Taking it is refused.
 3. **New user.** Request access, then approve it as ADM001.
 4. **New key.** As an employee, request a key. As ADM001, approve it and print its tag.
 5. **Accountability.** As ADM001, open Overview, then any key to see its history.
@@ -68,6 +65,11 @@ Open two tabs: each tab has its own sign-in, and both share the same data.
 
 **Activity log > Export CSV** (admin) downloads the entries currently shown, so the
 search and branch filters apply. The file opens in Excel.
+
+## Branches
+
+`src/data/branches.json` holds the branch list as abbreviation and full name. Edit that
+file to add or rename a branch. The abbreviation starts each key code.
 
 ## Rules the demo enforces
 
