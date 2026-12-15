@@ -8,7 +8,6 @@ import {
   expireTransfers,
   findKey,
   findUser,
-  isOverdue,
   manageUser,
   register,
   retireKey,
@@ -89,22 +88,6 @@ describe('custody', () => {
   it('refuses a key someone else is holding', () => {
     const result = checkOut(freeSeed(), 'EMP101', 'CFB-VLT-A', now)
     expect(result.ok ? '' : result.error).toContain('holding')
-  })
-
-  it('flags only keys left out past closing, and a transfer does not clear it', () => {
-    let db = seed()
-    expect(isOverdue(findKey(db, 'KDY-ENT-01')!, now)).toBe(true)
-    expect(isOverdue(findKey(db, 'KDY-VLT-A')!, now)).toBe(false)
-    db = ok(checkIn(db, 'EMP202', 'KDY-VLT-A', now))
-    db = ok(sendTransfer(db, 'EMP201', 'KDY-ENT-01', 'EMP202', now))
-    db = ok(acceptTransfer(db, 'EMP202', 'KDY-ENT-01', now))
-    expect(isOverdue(findKey(db, 'KDY-ENT-01')!, now)).toBe(true)
-  })
-
-  it('does not seed accidental overdue keys when the demo runs after closing', () => {
-    const evening = new Date(2026, 5, 15, 20, 0)
-    const db = createSeed(evening)
-    expect(db.keys.filter((k) => isOverdue(k, evening)).map((k) => k.code)).toEqual(['KDY-ENT-01'])
   })
 
   it('seeds nobody with more than one key', () => {

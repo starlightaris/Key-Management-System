@@ -59,16 +59,6 @@ export function createSeed(now: Date = new Date()): DB {
   const DAY = 24 * 60
   const joined = ago(60 * DAY).toISOString()
 
-  /** A recent time that stays on this side of the last closing time, so it is not overdue. */
-  const recent = (unitCode: string, minutes: number) => {
-    const [h, m] = findUnit(unitCode).closes.split(':').map(Number)
-    const lastClose = new Date(now)
-    lastClose.setHours(h, m, 0, 0)
-    if (lastClose > now) lastClose.setDate(lastClose.getDate() - 1)
-    const earliest = Math.min(lastClose.getTime() + MINUTE, now.getTime())
-    return new Date(Math.max(ago(minutes).getTime(), earliest)).toISOString()
-  }
-
   const users: User[] = [
     user('ADM001', 'Ruwan Jayasuriya', HEAD_OFFICE.code, 'active', joined, 'admin'),
     ...PEOPLE.map(([staffNo, name, unit]) => user(staffNo, name, unit, 'active', joined)),
@@ -82,7 +72,6 @@ export function createSeed(now: Date = new Date()): DB {
     status: 'active',
     holderId: null,
     heldSince: null,
-    outSince: null,
     transferToId: null,
     transferSentAt: null,
     requestedById: null,
@@ -96,7 +85,6 @@ export function createSeed(now: Date = new Date()): DB {
     status: 'pending',
     holderId: null,
     heldSince: null,
-    outSince: null,
     transferToId: null,
     transferSentAt: null,
     requestedById: 'EMP102',
@@ -108,14 +96,14 @@ export function createSeed(now: Date = new Date()): DB {
 
   const hold = (code: string, holderId: string, at: string) => {
     const key = keys.find((k) => k.code === code)!
-    Object.assign(key, { holderId, heldSince: at, outSince: at })
+    Object.assign(key, { holderId, heldSince: at })
     log({ at, type: 'checkout', actorId: holderId, keyCode: code, scanned: true })
   }
 
   // Everyone holds at most one key, and an offer counts as one.
-  hold(`${FIRST}-VLT-A`, 'EMP102', recent(FIRST, 150))
-  hold(`${FIRST}-CSH-01`, 'EMP103', recent(FIRST, 120))
-  hold(`${SECOND}-VLT-A`, 'EMP202', recent(SECOND, 160))
+  hold(`${FIRST}-VLT-A`, 'EMP102', ago(150).toISOString())
+  hold(`${FIRST}-CSH-01`, 'EMP103', ago(120).toISOString())
+  hold(`${SECOND}-VLT-A`, 'EMP202', ago(160).toISOString())
   hold(`${SECOND}-ENT-01`, 'EMP201', ago(DAY + 120).toISOString())
 
   const offered = keys.find((k) => k.code === `${FIRST}-CSH-01`)!

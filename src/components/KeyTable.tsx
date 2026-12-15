@@ -46,7 +46,7 @@ export function KeyTable({
               {k.heldSince ? formatWhen(k.heldSince, now) : <span className="muted">—</span>}
             </td>
             <td data-label="Status">
-              <KeyBadge item={k} now={now} />
+              <KeyBadge item={k} />
             </td>
           </tr>
         ))}

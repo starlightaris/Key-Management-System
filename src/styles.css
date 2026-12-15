@@ -520,10 +520,6 @@ select.input {
   font-size: 13px;
 }
 
-.figure-alert strong {
-  color: var(--danger);
-}
-
 /* ---------- tables and lists ---------- */
 
 .table {

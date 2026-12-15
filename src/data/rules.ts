@@ -65,16 +65,6 @@ function oneKeyError(db: DB, userId: string, key: BankKey, you: boolean) {
     : `${who} ${verb} an offer for ${clash.name} to answer first.`
 }
 
-export function isOverdue(key: BankKey, now: Date = new Date()) {
-  if (!key.holderId || !key.outSince) return false
-  const out = new Date(key.outSince)
-  const [h, m] = findUnit(key.unit).closes.split(':').map(Number)
-  const due = new Date(out)
-  due.setHours(h, m, 0, 0)
-  if (due <= out) due.setDate(due.getDate() + 1)
-  return now > due
-}
-
 export function transferDeadline(key: BankKey) {
   if (!key.transferToId || !key.transferSentAt) return null
   return new Date(new Date(key.transferSentAt).getTime() + TRANSFER_MINUTES * 60_000)
@@ -142,7 +132,7 @@ export function checkOut(db: DB, actorId: string, code: string, now = new Date()
     db,
     `You now have ${g.key.name}.`,
     { type: 'checkout', actorId, keyCode: code, scanned: true },
-    { key: { ...g.key, holderId: actorId, heldSince: at, outSince: at } },
+    { key: { ...g.key, holderId: actorId, heldSince: at } },
     now,
   )
 }
@@ -156,7 +146,7 @@ export function checkIn(db: DB, actorId: string, code: string, now = new Date())
     db,
     `${g.key.name} returned to storage.`,
     { type: 'checkin', actorId, keyCode: code, scanned: true },
-    { key: { ...g.key, holderId: null, heldSince: null, outSince: null } },
+    { key: { ...g.key, holderId: null, heldSince: null } },
     now,
   )
 }
@@ -261,7 +251,6 @@ export function addKey(
     status: isAdmin ? 'active' : 'pending',
     holderId: null,
     heldSince: null,
-    outSince: null,
     transferToId: null,
     transferSentAt: null,
     requestedById: isAdmin ? null : actorId,

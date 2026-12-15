@@ -8,7 +8,7 @@ import { expireTransfers, type Result } from './rules'
 import { createSeed } from './seed'
 import type { DB, User } from './types'
 
-const DB_KEY = 'keytrack.db.v4'
+const DB_KEY = 'keytrack.db.v5'
 const SESSION_KEY = 'keytrack.session'
 
 const listeners = new Set<() => void>()
@@ -108,7 +108,7 @@ export function resetDemo() {
   setSession(null)
 }
 
-/** Re-renders each minute so relative times and overdue flags stay current. */
+/** Re-renders each minute so relative times stay current. */
 export function useNow() {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {

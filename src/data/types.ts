@@ -7,8 +7,6 @@ export type Intent = 'take' | 'return'
 export interface Unit {
   code: string
   name: string
-  /** Closing time, HH:mm. A key still out after this is overdue. */
-  closes: string
 }
 
 export interface User {
@@ -31,8 +29,6 @@ export interface BankKey {
   holderId: string | null
   /** When the current holder took responsibility. */
   heldSince: string | null
-  /** When the key last left storage. Transfers do not reset it. */
-  outSince: string | null
   transferToId: string | null
   /** When the pending handover was offered. It expires if not accepted in time. */
   transferSentAt: string | null

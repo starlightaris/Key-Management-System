@@ -45,7 +45,7 @@ The app shows only the QR and key name. The codes below are the image file names
 | CFB-ENT-01 | Front Entrance    | In storage                          |
 | KDY-VLT-A  | Vault Key A       | Held by EMP202                      |
 | KDY-VLT-B  | Vault Key B       | In storage                          |
-| KDY-ENT-01 | Front Entrance    | Held by EMP201, overdue             |
+| KDY-ENT-01 | Front Entrance    | Held by EMP201                      |
 
 Hold the QR up to the webcam from your phone, or print it at 4 cm or larger. Scanning
 is the only way to check a key in or out, so have one of these ready.
@@ -80,7 +80,6 @@ file to add or rename a branch. The abbreviation starts each key code.
   Change `TRANSFER_MINUTES` in `src/data/rules.ts` to adjust it.
 - Taking, returning and accepting a key need the QR scanned by the camera.
 - One person holds one key at a time. An unanswered handover offer counts as a key.
-- A key still out after closing time is flagged overdue.
 - A user holding a key cannot be deactivated.
 - Employees handle only their own branch's keys.
 

@@ -1,7 +1,7 @@
 import { KeyRound, X } from 'lucide-react'
 import QRCode from 'qrcode'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { isOverdue, transferDeadline, type Result } from '../data/rules'
+import { transferDeadline, type Result } from '../data/rules'
 import type { BankKey, UserStatus } from '../data/types'
 import { qrPayload } from '../lib/qr'
 
@@ -37,11 +37,10 @@ export const Badge = ({ tone, children }: { tone: Tone; children: ReactNode }) =
   <span className={`badge badge-${tone}`}>{children}</span>
 )
 
-export function KeyBadge({ item, now }: { item: BankKey; now?: Date }) {
+export function KeyBadge({ item }: { item: BankKey }) {
   if (item.status === 'pending') return <Badge tone="warn">Awaiting approval</Badge>
   if (item.status === 'rejected') return <Badge tone="neutral">Rejected</Badge>
   if (item.status === 'retired') return <Badge tone="neutral">Retired</Badge>
-  if (isOverdue(item, now)) return <Badge tone="danger">Overdue</Badge>
   if (item.transferToId) return <Badge tone="warn">Transfer pending</Badge>
   if (item.holderId) return <Badge tone="info">In use</Badge>
   return <Badge tone="ok">In storage</Badge>

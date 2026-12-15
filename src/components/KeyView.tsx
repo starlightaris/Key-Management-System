@@ -184,7 +184,7 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
           <h3>{key.name}</h3>
           <p className="muted small">{findUnit(key.unit).name}</p>
         </div>
-        <KeyBadge item={key} now={now} />
+        <KeyBadge item={key} />
       </div>
 
       {key.status === 'active' && (

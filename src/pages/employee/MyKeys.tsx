@@ -92,7 +92,7 @@ export function MyKeys() {
                           ` · handover to ${userName(db, latest.subjectId)} expired`}
                       </span>
                     </button>
-                    <KeyBadge item={k} now={now} />
+                    <KeyBadge item={k} />
                   </li>
                 )
               })}

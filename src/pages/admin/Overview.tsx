@@ -4,7 +4,6 @@ import { KeyRequest, UserRequest } from '../../components/Approvals'
 import { KeyTable } from '../../components/KeyTable'
 import { KeyView } from '../../components/KeyView'
 import { Dialog, PageHead } from '../../components/ui'
-import { isOverdue } from '../../data/rules'
 import { useDB, useNow } from '../../data/store'
 import { UNITS } from '../../data/units'
 import { describeEvent, formatWhen } from '../../lib/format'
@@ -17,24 +16,19 @@ export function Overview() {
 
   const active = db.keys.filter((k) => k.status === 'active')
   const out = active.filter((k) => k.holderId)
-  const overdue = out.filter((k) => isOverdue(k, now))
   const transfers = out.filter((k) => k.transferToId)
   const newUsers = db.users.filter((u) => u.status === 'pending')
   const newKeys = db.keys.filter((k) => k.status === 'pending')
 
-  // Overdue first, then longest held.
+  // Longest held first.
   const holdings = out
     .filter((k) => !unit || k.unit === unit)
-    .sort(
-      (a, b) =>
-        Number(isOverdue(b, now)) - Number(isOverdue(a, now)) || a.heldSince!.localeCompare(b.heldSince!),
-    )
+    .sort((a, b) => a.heldSince!.localeCompare(b.heldSince!))
 
   const figures = [
     { label: 'In use', value: out.length },
     { label: 'In storage', value: active.length - out.length },
     { label: 'Pending transfers', value: transfers.length },
-    { label: 'Overdue', value: overdue.length, alert: overdue.length > 0 },
   ]
 
   return (
@@ -43,7 +37,7 @@ export function Overview() {
 
       <div className="panel figures">
         {figures.map((f) => (
-          <div key={f.label} className={f.alert ? 'figure figure-alert' : 'figure'}>
+          <div key={f.label} className="figure">
             <strong>{f.value}</strong>
             <span>{f.label}</span>
           </div>
