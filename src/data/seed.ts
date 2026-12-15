@@ -80,7 +80,6 @@ export function createSeed(now: Date = new Date()): DB {
     name: k.name,
     unit: k.unit,
     status: 'active',
-    dualGroup: k.dual ? `${k.unit}-vault` : null,
     holderId: null,
     heldSince: null,
     outSince: null,
@@ -95,7 +94,6 @@ export function createSeed(now: Date = new Date()): DB {
     name: 'Safe Deposit Room',
     unit: FIRST,
     status: 'pending',
-    dualGroup: null,
     holderId: null,
     heldSince: null,
     outSince: null,
@@ -114,11 +112,10 @@ export function createSeed(now: Date = new Date()): DB {
     log({ at, type: 'checkout', actorId: holderId, keyCode: code, scanned: true })
   }
 
-  hold(`${FIRST}-VLT-A`, 'EMP101', recent(FIRST, 150))
-  hold(`${FIRST}-ENT-01`, 'EMP102', recent(FIRST, 180))
+  // Everyone holds at most one key, and an offer counts as one.
+  hold(`${FIRST}-VLT-A`, 'EMP102', recent(FIRST, 150))
   hold(`${FIRST}-CSH-01`, 'EMP103', recent(FIRST, 120))
-  hold(`${SECOND}-VLT-A`, 'EMP201', recent(SECOND, 160))
-  hold(`${SECOND}-VLT-B`, 'EMP202', recent(SECOND, 155))
+  hold(`${SECOND}-VLT-A`, 'EMP202', recent(SECOND, 160))
   hold(`${SECOND}-ENT-01`, 'EMP201', ago(DAY + 120).toISOString())
 
   const offered = keys.find((k) => k.code === `${FIRST}-CSH-01`)!

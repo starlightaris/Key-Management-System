@@ -7,9 +7,9 @@ import {
   checkIn,
   checkOut,
   declineTransfer,
-  dualConflict,
   findKey,
   findUser,
+  keyConflict,
   retireKey,
   sendTransfer,
   TRANSFER_MINUTES,
@@ -98,11 +98,11 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
               Select a colleague
             </option>
             {transferCandidates(db, key).map((u) => {
-              const clash = dualConflict(db, u.id, key)
+              const clash = keyConflict(db, u.id, key)
               return (
                 <option key={u.id} value={u.id} disabled={!!clash}>
                   {u.name} · {u.staffNo}
-                  {clash ? ` (has ${clash.name})` : ''}
+                  {clash ? ` (${clash.holderId === u.id ? 'has' : 'offered'} ${clash.name})` : ''}
                 </option>
               )
             })}
@@ -182,10 +182,7 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
       <div className="key-title">
         <div>
           <h3>{key.name}</h3>
-          <p className="muted small">
-            {findUnit(key.unit).name}
-            {key.dualGroup && ' · Dual custody'}
-          </p>
+          <p className="muted small">{findUnit(key.unit).name}</p>
         </div>
         <KeyBadge item={key} now={now} />
       </div>

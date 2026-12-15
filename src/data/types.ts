@@ -28,8 +28,6 @@ export interface BankKey {
   name: string
   unit: string
   status: KeyStatus
-  /** Keys sharing a group can never be held by the same person. */
-  dualGroup: string | null
   holderId: string | null
   /** When the current holder took responsibility. */
   heldSince: string | null

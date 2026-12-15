@@ -38,13 +38,13 @@ The app shows only the QR and key name. The codes below are the image file names
 
 | Code         | Key               | Starting state                      |
 | ------------ | ----------------- | ----------------------------------- |
-| CFB-VLT-A  | Main Vault Key A  | Held by EMP101                      |
+| CFB-VLT-A  | Main Vault Key A  | Held by EMP102                      |
 | CFB-VLT-B  | Main Vault Key B  | In storage                          |
 | CFB-CSH-01 | Cash Cabinet      | EMP103 is transferring it to EMP101 |
 | CFB-ATM-01 | ATM Cassette Room | In storage                          |
-| CFB-ENT-01 | Front Entrance    | Held by EMP102                      |
-| KDY-VLT-A  | Vault Key A       | Held by EMP201                      |
-| KDY-VLT-B  | Vault Key B       | Held by EMP202                      |
+| CFB-ENT-01 | Front Entrance    | In storage                          |
+| KDY-VLT-A  | Vault Key A       | Held by EMP202                      |
+| KDY-VLT-B  | Vault Key B       | In storage                          |
 | KDY-ENT-01 | Front Entrance    | Held by EMP201, overdue             |
 
 Hold the QR up to the webcam from your phone, or print it at 4 cm or larger. Scanning
@@ -56,7 +56,7 @@ Open two tabs: each tab has its own sign-in, and both share the same data.
 
 1. **Accept a handover.** As EMP101, press Take key, show the Cash Cabinet QR, then Accept.
    The sample handover expires 10 minutes after a reset, so reset just before.
-2. **Dual custody.** As EMP101, press Take key and show the Main Vault Key B QR. Taking it is refused.
+2. **One key at a time.** After accepting, press Take key and show the ATM Cassette Room QR. Taking it is refused.
 3. **New user.** Request access, then approve it as ADM001.
 4. **New key.** As an employee, request a key. As ADM001, approve it and print its tag.
 5. **Accountability.** As ADM001, open Overview, then any key to see its history.
@@ -79,7 +79,7 @@ file to add or rename a branch. The abbreviation starts each key code.
 - A transfer not accepted within 10 minutes expires, and the sender stays responsible.
   Change `TRANSFER_MINUTES` in `src/data/rules.ts` to adjust it.
 - Taking, returning and accepting a key need the QR scanned by the camera.
-- One person cannot hold two vault keys of the same branch.
+- One person holds one key at a time. An unanswered handover offer counts as a key.
 - A key still out after closing time is flagged overdue.
 - A user holding a key cannot be deactivated.
 - Employees handle only their own branch's keys.

@@ -1,10 +1,10 @@
 [
-  { "code": "CFB-VLT-A", "name": "Main Vault Key A", "unit": "CFB", "dual": true },
-  { "code": "CFB-VLT-B", "name": "Main Vault Key B", "unit": "CFB", "dual": true },
-  { "code": "CFB-CSH-01", "name": "Cash Cabinet", "unit": "CFB", "dual": false },
-  { "code": "CFB-ATM-01", "name": "ATM Cassette Room", "unit": "CFB", "dual": false },
-  { "code": "CFB-ENT-01", "name": "Front Entrance", "unit": "CFB", "dual": false },
-  { "code": "KDY-VLT-A", "name": "Vault Key A", "unit": "KDY", "dual": true },
-  { "code": "KDY-VLT-B", "name": "Vault Key B", "unit": "KDY", "dual": true },
-  { "code": "KDY-ENT-01", "name": "Front Entrance", "unit": "KDY", "dual": false }
+  { "code": "CFB-VLT-A", "name": "Main Vault Key A", "unit": "CFB" },
+  { "code": "CFB-VLT-B", "name": "Main Vault Key B", "unit": "CFB" },
+  { "code": "CFB-CSH-01", "name": "Cash Cabinet", "unit": "CFB" },
+  { "code": "CFB-ATM-01", "name": "ATM Cassette Room", "unit": "CFB" },
+  { "code": "CFB-ENT-01", "name": "Front Entrance", "unit": "CFB" },
+  { "code": "KDY-VLT-A", "name": "Vault Key A", "unit": "KDY" },
+  { "code": "KDY-VLT-B", "name": "Vault Key B", "unit": "KDY" },
+  { "code": "KDY-ENT-01", "name": "Front Entrance", "unit": "KDY" }
 ]

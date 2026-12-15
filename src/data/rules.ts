@@ -44,16 +44,25 @@ export const findUser = (db: DB, id: string | null | undefined) => db.users.find
 export const findKey = (db: DB, code: string) => db.keys.find((k) => k.code === code)
 export const userName = (db: DB, id: string | null | undefined) => findUser(db, id)?.name ?? 'Unknown'
 
-/** The key that stops this person from also taking `key`, if there is one. */
-export function dualConflict(db: DB, userId: string, key: BankKey) {
-  if (!key.dualGroup) return undefined
+/**
+ * One person holds one key at a time. This is the key (held, or offered and not
+ * yet answered) that stops them taking `key`, if there is one.
+ */
+export function keyConflict(db: DB, userId: string, key: BankKey) {
   return db.keys.find(
     (k) =>
-      k.code !== key.code &&
-      k.status === 'active' &&
-      k.dualGroup === key.dualGroup &&
-      (k.holderId === userId || k.transferToId === userId),
+      k.code !== key.code && k.status === 'active' && (k.holderId === userId || k.transferToId === userId),
   )
+}
+
+function oneKeyError(db: DB, userId: string, key: BankKey, you: boolean) {
+  const clash = keyConflict(db, userId, key)
+  if (!clash) return undefined
+  const who = you ? 'You' : userName(db, userId)
+  const verb = you ? 'have' : 'has'
+  return clash.holderId === userId
+    ? `${who} already ${verb} ${clash.name}. Only one key at a time.`
+    : `${who} ${verb} an offer for ${clash.name} to answer first.`
 }
 
 export function isOverdue(key: BankKey, now: Date = new Date()) {
@@ -126,8 +135,8 @@ export function checkOut(db: DB, actorId: string, code: string, now = new Date()
   const g = custodyGuard(db, actorId, code)
   if ('error' in g) return fail(g.error)
   if (g.key.holderId) return fail(`${userName(db, g.key.holderId)} is holding this key.`)
-  const clash = dualConflict(db, actorId, g.key)
-  if (clash) return fail(`Dual custody: you already have ${clash.name}.`)
+  const busy = oneKeyError(db, actorId, g.key, true)
+  if (busy) return fail(busy)
   const at = now.toISOString()
   return commit(
     db,
@@ -159,8 +168,8 @@ export function sendTransfer(db: DB, actorId: string, code: string, toId: string
   if (g.key.transferToId) return fail('A transfer is already pending.')
   const to = transferCandidates(db, g.key).find((u) => u.id === toId)
   if (!to) return fail('Choose an active colleague from this branch.')
-  const clash = dualConflict(db, toId, g.key)
-  if (clash) return fail(`Dual custody: ${to.name} already has ${clash.name}.`)
+  const busy = oneKeyError(db, toId, g.key, false)
+  if (busy) return fail(busy)
   return commit(
     db,
     `Sent to ${to.name}. They have ${TRANSFER_MINUTES} minutes to accept.`,
@@ -180,8 +189,8 @@ export function acceptTransfer(db: DB, actorId: string, code: string, now = new 
   )
     return fail(`This handover has expired. Ask ${userName(db, g.key.holderId)} to send it again.`)
   if (g.key.transferToId !== actorId) return fail('This key is not being transferred to you.')
-  const clash = dualConflict(db, actorId, g.key)
-  if (clash) return fail(`Dual custody: you already have ${clash.name}.`)
+  const busy = oneKeyError(db, actorId, g.key, true)
+  if (busy) return fail(busy)
   return commit(
     db,
     `You now have ${g.key.name}.`,
@@ -229,7 +238,7 @@ function nextKeyCode(db: DB, unit: string) {
 export function addKey(
   db: DB,
   actorId: string,
-  input: { name: string; unit: string; dual?: boolean },
+  input: { name: string; unit: string },
   now = new Date(),
 ): Result {
   const actor = findUser(db, actorId)
@@ -250,7 +259,6 @@ export function addKey(
     name,
     unit: input.unit,
     status: isAdmin ? 'active' : 'pending',
-    dualGroup: isAdmin && input.dual ? `${input.unit}-vault` : null,
     holderId: null,
     heldSince: null,
     outSince: null,
@@ -278,7 +286,6 @@ export function reviewKey(
   actorId: string,
   code: string,
   approve: boolean,
-  dual = false,
   now = new Date(),
 ): Result {
   if (!adminGuard(db, actorId)) return fail('Admin access required.')
@@ -288,13 +295,7 @@ export function reviewKey(
     db,
     approve ? `${key.name} approved. Its QR code is now active.` : `${key.name} rejected.`,
     { type: approve ? 'key-approved' : 'key-rejected', actorId, keyCode: code },
-    {
-      key: {
-        ...key,
-        status: approve ? 'active' : 'rejected',
-        dualGroup: approve && dual ? `${key.unit}-vault` : null,
-      },
-    },
+    { key: { ...key, status: approve ? 'active' : 'rejected' } },
     now,
   )
 }

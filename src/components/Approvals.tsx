@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { manageUser, reviewKey, userName } from '../data/rules'
 import { run, useCurrentUser, useDB } from '../data/store'
 import type { BankKey, User } from '../data/types'
@@ -38,8 +37,7 @@ export function KeyRequest({ item }: { item: BankKey }) {
   const db = useDB()
   const admin = useCurrentUser()!
   const toast = useToast()
-  const [dual, setDual] = useState(false)
-  const decide = (approve: boolean) => toast(run((d) => reviewKey(d, admin.id, item.code, approve, dual)))
+  const decide = (approve: boolean) => toast(run((d) => reviewKey(d, admin.id, item.code, approve)))
 
   return (
     <li className="row">
@@ -53,10 +51,6 @@ export function KeyRequest({ item }: { item: BankKey }) {
         </span>
       </div>
       <div className="row-actions">
-        <label className="check">
-          <input type="checkbox" checked={dual} onChange={(e) => setDual(e.target.checked)} />
-          Vault key
-        </label>
         <button type="button" className="btn btn-sm" onClick={() => decide(false)}>
           Reject
         </button>

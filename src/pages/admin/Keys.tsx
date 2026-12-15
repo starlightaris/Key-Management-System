@@ -14,12 +14,11 @@ function RegisterKey({ onClose }: { onClose: () => void }) {
   const toast = useToast()
   const [name, setName] = useState('')
   const [unit, setUnit] = useState('')
-  const [dual, setDual] = useState(false)
   const [error, setError] = useState('')
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const result = run((d) => addKey(d, admin.id, { name, unit, dual }))
+    const result = run((d) => addKey(d, admin.id, { name, unit }))
     if (!result.ok) return setError(result.error)
     toast(result)
     onClose()
@@ -43,10 +42,6 @@ function RegisterKey({ onClose }: { onClose: () => void }) {
             ))}
           </select>
         </Field>
-        <label className="check">
-          <input type="checkbox" checked={dual} onChange={(e) => setDual(e.target.checked)} />
-          Vault key (one person can’t hold two vault keys of a branch)
-        </label>
         {error && (
           <p className="error" role="alert">
             {error}
