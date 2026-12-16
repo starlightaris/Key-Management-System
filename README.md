@@ -55,14 +55,14 @@ The app shows only the QR and key name. The codes below are the image file names
 
 | Code         | Key               | Starting state                      |
 | ------------ | ----------------- | ----------------------------------- |
-| CFB-VLT-A  | Main Vault Key A  | Held by EMP102. Assigned: EMP101, EMP102 |
-| CFB-VLT-B  | Main Vault Key B  | In storage. Assigned: EMP101, EMP102     |
+| CFB-VLT-A  | Main Vault Key A  | Held by EMP102. Assigned: EMP102                              |
+| CFB-VLT-B  | Main Vault Key B  | In storage. Nobody assigned                                   |
 | CFB-CSH-01 | Cash Cabinet      | EMP103 is transferring it to EMP101. Assigned: EMP103, EMP101 |
-| CFB-ATM-01 | ATM Cassette Room | In storage. Assigned: EMP101, EMP103     |
-| CFB-ENT-01 | Front Entrance    | In storage. Assigned: EMP102, EMP103     |
-| KDY-VLT-A  | Vault Key A       | Held by EMP202. Assigned: EMP201, EMP202 |
-| KDY-VLT-B  | Vault Key B       | In storage. Assigned: EMP201, EMP202     |
-| KDY-ENT-01 | Front Entrance    | Held by EMP201. Assigned: EMP201, EMP202 |
+| CFB-ATM-01 | ATM Cassette Room | In storage. Nobody assigned                                   |
+| CFB-ENT-01 | Front Entrance    | In storage. Nobody assigned                                   |
+| KDY-VLT-A  | Vault Key A       | Held by EMP202. Assigned: EMP202                              |
+| KDY-VLT-B  | Vault Key B       | In storage. Nobody assigned                                   |
+| KDY-ENT-01 | Front Entrance    | Held by EMP201. Assigned: EMP201                              |
 
 Hold the QR up to the webcam from your phone, or print it at 4 cm or larger. Scanning
 is the only way to check a key in or out, so have one of these ready.
@@ -73,16 +73,15 @@ Open two tabs: each tab has its own sign-in, and both share the same data.
 
 1. **Accept a handover.** As EMP101, press Take key, show the Cash Cabinet QR, then Accept.
    The sample handover expires 10 minutes after a reset, so reset just before.
-2. **One key at a time.** After accepting, press Take key and show the ATM Cassette Room QR.
-   Taking it is refused.
-3. **Assigned people only.** Open Cash Cabinet, press Transfer. Amara is highlighted as the
-   assigned partner. Pick Kasun and the button becomes Request approval.
-4. **Manager approval.** Sign in as MGR101. The request is on Overview. Approve it, then
-   accept as EMP102 by scanning the key.
-5. **New employee.** As MGR101, open Employees, create one, then sign in as them and change
+2. **Own key only.** Press Take key and show the ATM Cassette Room QR. It is refused because
+   Nadia is not assigned to it.
+3. **New employee.** As MGR101, open Employees and create EMP105. Sign in as them and change
    the password under Account.
-6. **New key.** As MGR101, open Keys, create one and tick who it is assigned to, then print its tag.
-7. **Audit.** As ADM001, open Overview, Keys and Activity. Everything is view only.
+4. **Assigned partners and approval.** As EMP101, open Cash Cabinet and press Transfer. Amara
+   is highlighted as the assigned partner. Pick EMP105 and the button becomes Request approval.
+   As MGR101, approve it on Overview. As EMP105, scan the key and accept.
+5. **New key.** As MGR101, open Keys, create one and tick EMP105, then print its tag.
+6. **Audit.** As ADM001, open Overview, Keys and Activity. Everything is view only.
 
 **Reset demo data** on the sign-in screen restores the starting state.
 
@@ -103,9 +102,11 @@ file to add or rename a branch. The abbreviation starts each key code.
   Change `TRANSFER_MINUTES` in `src/data/rules.ts` to adjust it.
 - Taking, returning and accepting a key need the QR scanned by the camera.
 - One person holds one key at a time. An unanswered handover offer counts as a key.
+- A key has one or more assigned people, but each person is assigned to one key only. To move
+  someone, the manager takes them off their current key first.
 - A key can be taken only by the people it is assigned to, and handed directly only to them.
   Anyone else needs the branch manager's approval first.
-- A user holding a key cannot be deactivated. Deactivating someone removes them from every key.
+- A user holding a key cannot be deactivated. Deactivating someone takes them off their key.
 - Employees handle only their own branch's keys.
 
 ## Hosting

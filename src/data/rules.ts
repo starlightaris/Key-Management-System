@@ -315,13 +315,21 @@ export function reviewRequest(db: DB, actorId: string, code: string, approve: bo
   )
 }
 
-/** Every person has to be an active employee of the branch. */
-function checkAssignees(db: DB, unit: string, ids: string[]) {
-  const bad = ids.find((id) => {
+/** The key this person is assigned to, if any. A person belongs to one key; a key can have many people. */
+export function assignedKey(db: DB, userId: string, exceptCode?: string) {
+  return db.keys.find((k) => k.status === 'active' && k.code !== exceptCode && k.assignedIds.includes(userId))
+}
+
+/** Every person has to be an active employee of the branch, and not already on another key. */
+function checkAssignees(db: DB, unit: string, ids: string[], exceptCode?: string) {
+  for (const id of ids) {
     const u = findUser(db, id)
-    return !u || u.role !== 'employee' || u.status !== 'active' || u.unit !== unit
-  })
-  return bad ? 'Assign active employees of this branch only.' : undefined
+    if (!u || u.role !== 'employee' || u.status !== 'active' || u.unit !== unit)
+      return 'Assign active employees of this branch only.'
+    const other = assignedKey(db, id, exceptCode)
+    if (other) return `${u.name} is already assigned to ${other.name}. Remove them from it first.`
+  }
+  return undefined
 }
 
 export function createKey(
@@ -369,7 +377,7 @@ export function assignKey(db: DB, actorId: string, code: string, ids: string[], 
   if (!key || !managerOf(db, actorId, key.unit)) return fail('Only the branch manager can assign this key.')
   if (key.status !== 'active') return fail('This key is not active.')
   const assignedIds = [...new Set(ids)]
-  const bad = checkAssignees(db, key.unit, assignedIds)
+  const bad = checkAssignees(db, key.unit, assignedIds, key.code)
   if (bad) return fail(bad)
   return commit(
     db,
@@ -389,7 +397,7 @@ export function retireKey(db: DB, actorId: string, code: string, now = new Date(
     db,
     `${key.name} retired.`,
     { type: 'key-retired', actorId, keyCode: code },
-    { key: { ...key, status: 'retired', transferToId: null, transferSentAt: null } },
+    { key: { ...key, status: 'retired', assignedIds: [], transferToId: null, transferSentAt: null } },
     now,
   )
 }

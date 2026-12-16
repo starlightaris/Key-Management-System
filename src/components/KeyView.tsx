@@ -280,7 +280,7 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
 
           {editing ? (
             <div className="form">
-              <AssignPeople unit={key.unit} value={picked} onChange={setPicked} />
+              <AssignPeople unit={key.unit} value={picked} onChange={setPicked} keyCode={key.code} />
               <div className="buttons">
                 <button type="button" className="btn" onClick={() => setEditing(false)}>
                   Back
