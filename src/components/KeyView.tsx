@@ -3,13 +3,17 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   acceptTransfer,
+  assignKey,
+  cancelRequest,
   cancelTransfer,
   checkIn,
   checkOut,
   declineTransfer,
   findKey,
   findUser,
+  isPartner,
   keyConflict,
+  requestTransfer,
   retireKey,
   sendTransfer,
   TRANSFER_MINUTES,
@@ -18,9 +22,11 @@ import {
   type Result,
 } from '../data/rules'
 import { run, useCurrentUser, useDB, useNow } from '../data/store'
-import type { DB, Intent } from '../data/types'
+import type { DB, Intent, User } from '../data/types'
 import { findUnit } from '../data/units'
 import { describeEvent, formatWhen } from '../lib/format'
+import { TransferRequest } from './Approvals'
+import { AssignPeople } from './AssignPeople'
 import { KeyBadge, QrImage, TimeLeft, useToast } from './ui'
 
 interface Props {
@@ -39,6 +45,8 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
   const [error, setError] = useState('')
   const [choosing, setChoosing] = useState(false)
   const [toId, setToId] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
   const key = findKey(db, code)
 
   if (!key)
@@ -56,10 +64,13 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
   }
 
   const holder = findUser(db, key.holderId)
-  const isAdmin = user.role === 'admin'
+  const isStaff = user.role === 'employee'
+  const canManage = user.role === 'manager' && user.unit === key.unit
   const mine = key.holderId === user.id
   const offeredToMe = key.transferToId === user.id
+  const assigned = isPartner(key, user.id)
   const history = db.events.filter((e) => e.keyCode === key.code).slice(0, 8)
+  const assignedPeople = key.assignedIds.map((id) => findUser(db, id)).filter((u): u is User => !!u)
 
   const scanButton = (label: string, next: Intent) => (
     <button type="button" className="btn btn-primary" onClick={() => onScan?.(next)}>
@@ -69,7 +80,10 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
 
   // Why the scanned key doesn't fit what the person chose to do, if it doesn't.
   let mismatch = ''
-  if (intent === 'take') {
+  if (isStaff && intent && !assigned && !mine && !offeredToMe) {
+    // Say nothing about who has a key that isn't theirs.
+    mismatch = `You are not assigned to ${key.name}.`
+  } else if (intent === 'take') {
     if (mine) mismatch = 'You already have this key.'
     else if (holder && !offeredToMe) mismatch = `${holder.name} has this key. Ask them to transfer it to you.`
   } else if (intent === 'return') {
@@ -78,38 +92,50 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
     else if (!mine) mismatch = `${holder.name} has this key, so you can’t return it.`
   }
 
+  const candidates = transferCandidates(db, key)
+  const partners = candidates.filter((u) => isPartner(key, u.id))
+  const others = candidates.filter((u) => !isPartner(key, u.id))
+  const needsApproval = !!toId && !isPartner(key, toId)
+  // Assigned partners who already have a key can't be sent another. Anyone else can still be
+  // requested: the manager decides, and the one-key rule is checked when they approve.
+  const option = (u: User) => {
+    const clash = keyConflict(db, u.id, key)
+    return (
+      <option key={u.id} value={u.id} disabled={!!clash && isPartner(key, u.id)}>
+        {u.name} · {u.staffNo}
+        {clash && isPartner(key, u.id) ? ' (unavailable)' : ''}
+      </option>
+    )
+  }
+
   let actions: ReactNode = null
 
-  if (key.status === 'pending') {
-    actions = <p className="note">This key is waiting for Head Office approval. Its QR code is not active yet.</p>
-  } else if (key.status !== 'active') {
+  if (key.status !== 'active') {
     actions = <p className="note">This key is {key.status} and can’t be used.</p>
-  } else if (!isAdmin && user.unit !== key.unit) {
+  } else if (isStaff && user.unit !== key.unit) {
     actions = <p className="note">Only {findUnit(key.unit).name} staff can handle this key.</p>
-  } else if (!isAdmin && mismatch) {
+  } else if (isStaff && mismatch) {
     actions = <p className="note note-strong">{mismatch}</p>
-  } else if (!isAdmin && choosing) {
+  } else if (isStaff && choosing) {
     actions = (
       <div className="form">
         <label className="field">
           <span>Transfer to</span>
+          {partners.length > 0 && (
+            <span className="partner-note">Assigned to this key: {partners.map((u) => u.name).join(', ')}</span>
+          )}
           <select className="input" value={toId} onChange={(e) => setToId(e.target.value)}>
             <option value="" disabled>
               Select a colleague
             </option>
-            {transferCandidates(db, key).map((u) => {
-              const clash = keyConflict(db, u.id, key)
-              return (
-                <option key={u.id} value={u.id} disabled={!!clash}>
-                  {u.name} · {u.staffNo}
-                  {clash ? ` (${clash.holderId === u.id ? 'has' : 'offered'} ${clash.name})` : ''}
-                </option>
-              )
-            })}
+            {partners.length > 0 && <optgroup label="Assigned to this key">{partners.map(option)}</optgroup>}
+            {others.length > 0 && <optgroup label="Others (needs manager approval)">{others.map(option)}</optgroup>}
           </select>
         </label>
         <p className="small muted">
-          They have {TRANSFER_MINUTES} minutes to scan the key and accept. You stay responsible until they do.
+          {needsApproval
+            ? 'This person is not assigned to this key, so your branch manager has to approve the handover first. You stay responsible meanwhile.'
+            : `They have ${TRANSFER_MINUTES} minutes to scan the key and accept. You stay responsible until they do.`}
         </p>
         <div className="buttons">
           <button type="button" className="btn" onClick={() => setChoosing(false)}>
@@ -119,14 +145,16 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
             type="button"
             className="btn btn-primary"
             disabled={!toId}
-            onClick={() => act((d) => sendTransfer(d, user.id, key.code, toId))}
+            onClick={() =>
+              act((d) => (needsApproval ? requestTransfer(d, user.id, key.code, toId) : sendTransfer(d, user.id, key.code, toId)))
+            }
           >
-            Send transfer
+            {needsApproval ? 'Request approval' : 'Send transfer'}
           </button>
         </div>
       </div>
     )
-  } else if (!isAdmin && mine && key.transferToId) {
+  } else if (isStaff && mine && key.transferToId) {
     actions = (
       <>
         {intent === 'return' && <p className="note note-strong">Cancel the transfer before returning this key.</p>}
@@ -135,7 +163,27 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
         </button>
       </>
     )
-  } else if (!isAdmin && mine) {
+  } else if (isStaff && mine && key.requestToId) {
+    actions = (
+      <>
+        <p className="note">
+          Waiting for your branch manager to approve handing this key to {userName(db, key.requestToId)}.
+        </p>
+        <div className="buttons">
+          <button type="button" className="btn" onClick={() => act((d) => cancelRequest(d, user.id, key.code))}>
+            Cancel request
+          </button>
+          {intent === 'return' ? (
+            <button type="button" className="btn btn-primary" onClick={() => act((d) => checkIn(d, user.id, key.code))}>
+              Return key
+            </button>
+          ) : (
+            scanButton('Scan to return', 'return')
+          )}
+        </div>
+      </>
+    )
+  } else if (isStaff && mine) {
     actions =
       intent === 'return' ? (
         <button type="button" className="btn btn-primary btn-lg" onClick={() => act((d) => checkIn(d, user.id, key.code))}>
@@ -149,7 +197,7 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
           {scanButton('Scan to return', 'return')}
         </div>
       )
-  } else if (!isAdmin && offeredToMe) {
+  } else if (isStaff && offeredToMe) {
     actions = (
       <div className="buttons">
         <button type="button" className="btn" onClick={() => act((d) => declineTransfer(d, user.id, key.code))}>
@@ -164,16 +212,17 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
         )}
       </div>
     )
-  } else if (!isAdmin && !holder) {
-    actions =
-      intent === 'take' ? (
-        <button type="button" className="btn btn-primary btn-lg" onClick={() => act((d) => checkOut(d, user.id, key.code))}>
-          Take key
-        </button>
-      ) : (
-        scanButton('Scan to take', 'take')
-      )
-  } else if (!isAdmin) {
+  } else if (isStaff && !holder) {
+    actions = !assigned ? (
+      <p className="note">You are not assigned to this key. Ask your branch manager.</p>
+    ) : intent === 'take' ? (
+      <button type="button" className="btn btn-primary btn-lg" onClick={() => act((d) => checkOut(d, user.id, key.code))}>
+        Take key
+      </button>
+    ) : (
+      scanButton('Scan to take', 'take')
+    )
+  } else if (isStaff) {
     actions = <p className="note">Only {holder!.name} can hand this key over.</p>
   }
 
@@ -201,8 +250,18 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
               Offered to {offeredToMe ? 'you' : userName(db, key.transferToId)}, not yet accepted · <TimeLeft item={key} />
             </p>
           )}
+          {key.requestToId && (
+            <p className="small">Waiting for manager approval to hand it to {userName(db, key.requestToId)}</p>
+          )}
         </div>
       )}
+
+      <p className="small">
+        <span className="muted">Assigned to </span>
+        {assignedPeople.length
+          ? assignedPeople.map((u) => (u.id === user.id ? 'you' : u.name)).join(', ')
+          : 'nobody yet'}
+      </p>
 
       {error && (
         <p className="error" role="alert">
@@ -211,8 +270,45 @@ export function KeyView({ code, intent, onScan, onDone }: Props) {
       )}
       {actions}
 
-      {isAdmin && key.status === 'active' && (
+      {canManage && key.status === 'active' && (
         <>
+          {key.requestToId && (
+            <ul className="panel list">
+              <TransferRequest item={key} />
+            </ul>
+          )}
+
+          {editing ? (
+            <div className="form">
+              <AssignPeople unit={key.unit} value={picked} onChange={setPicked} />
+              <div className="buttons">
+                <button type="button" className="btn" onClick={() => setEditing(false)}>
+                  Back
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => act((d) => assignKey(d, user.id, key.code, picked))}
+                >
+                  Save people
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="buttons">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setPicked(key.assignedIds)
+                  setEditing(true)
+                }}
+              >
+                Change people
+              </button>
+            </div>
+          )}
+
           <div className="qr-block">
             <QrImage code={key.code} />
             <div className="form">

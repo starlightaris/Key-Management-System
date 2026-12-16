@@ -1,10 +1,10 @@
 [
-  { "code": "CFB-VLT-A", "name": "Main Vault Key A", "unit": "CFB" },
-  { "code": "CFB-VLT-B", "name": "Main Vault Key B", "unit": "CFB" },
-  { "code": "CFB-CSH-01", "name": "Cash Cabinet", "unit": "CFB" },
-  { "code": "CFB-ATM-01", "name": "ATM Cassette Room", "unit": "CFB" },
-  { "code": "CFB-ENT-01", "name": "Front Entrance", "unit": "CFB" },
-  { "code": "KDY-VLT-A", "name": "Vault Key A", "unit": "KDY" },
-  { "code": "KDY-VLT-B", "name": "Vault Key B", "unit": "KDY" },
-  { "code": "KDY-ENT-01", "name": "Front Entrance", "unit": "KDY" }
+  { "code": "CFB-VLT-A", "name": "Main Vault Key A", "unit": "CFB", "assigned": ["EMP101", "EMP102"] },
+  { "code": "CFB-VLT-B", "name": "Main Vault Key B", "unit": "CFB", "assigned": ["EMP101", "EMP102"] },
+  { "code": "CFB-CSH-01", "name": "Cash Cabinet", "unit": "CFB", "assigned": ["EMP103", "EMP101"] },
+  { "code": "CFB-ATM-01", "name": "ATM Cassette Room", "unit": "CFB", "assigned": ["EMP101", "EMP103"] },
+  { "code": "CFB-ENT-01", "name": "Front Entrance", "unit": "CFB", "assigned": ["EMP102", "EMP103"] },
+  { "code": "KDY-VLT-A", "name": "Vault Key A", "unit": "KDY", "assigned": ["EMP201", "EMP202"] },
+  { "code": "KDY-VLT-B", "name": "Vault Key B", "unit": "KDY", "assigned": ["EMP201", "EMP202"] },
+  { "code": "KDY-ENT-01", "name": "Front Entrance", "unit": "KDY", "assigned": ["EMP201", "EMP202"] }
 ]

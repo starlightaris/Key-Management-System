@@ -69,9 +69,7 @@ export function SignIn() {
             </p>
           )}
           <button className="btn btn-primary btn-block">Sign in</button>
-          <p className="small muted">
-            New here? <Link to="/register">Request access</Link>
-          </p>
+          <p className="small muted">Accounts are created by your branch manager. Ask them if you can’t sign in.</p>
         </form>
 
         <section className="demo">

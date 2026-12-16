@@ -1,5 +1,5 @@
 import seedKeys from './seed-keys.json'
-import type { BankKey, DB, LogEvent, Role, User, UserStatus } from './types'
+import type { BankKey, DB, LogEvent, Role, User } from './types'
 import { findUnit, HEAD_OFFICE } from './units'
 
 /*
@@ -7,13 +7,13 @@ import { findUnit, HEAD_OFFICE } from './units'
  * are kept in the browser. Never reuse them anywhere real.
  */
 export const DEMO_ADMIN_PASSWORD = 'Admin@123'
+export const DEMO_MANAGER_PASSWORD = 'Manager@123'
 export const DEMO_STAFF_PASSWORD = 'Staff@123'
 
 function user(
   staffNo: string,
   name: string,
   unit: string,
-  status: UserStatus,
   createdAt: string,
   role: Role = 'employee',
 ): User {
@@ -23,11 +23,12 @@ function user(
     staffNo,
     name,
     unit,
-    status,
+    status: 'active',
     role,
     createdAt,
     email: `${first}@demobank.test`,
-    password: role === 'admin' ? DEMO_ADMIN_PASSWORD : DEMO_STAFF_PASSWORD,
+    password:
+      role === 'admin' ? DEMO_ADMIN_PASSWORD : role === 'manager' ? DEMO_MANAGER_PASSWORD : DEMO_STAFF_PASSWORD,
   }
 }
 
@@ -44,8 +45,10 @@ const PEOPLE: [staffNo: string, name: string, unit: string][] = [
 
 /** Accounts offered on the sign-in screen. */
 export const DEMO_ACCOUNTS = [
-  { staffNo: 'ADM001', password: DEMO_ADMIN_PASSWORD, label: 'Admin, Head Office' },
-  ...PEOPLE.filter(([id]) => ['EMP101', 'EMP102', 'EMP201'].includes(id)).map(([staffNo, name, unit]) => ({
+  { staffNo: 'ADM001', password: DEMO_ADMIN_PASSWORD, label: 'Head Office' },
+  { staffNo: 'MGR101', password: DEMO_MANAGER_PASSWORD, label: `Branch manager, ${findUnit(FIRST).name}` },
+  { staffNo: 'MGR201', password: DEMO_MANAGER_PASSWORD, label: `Branch manager, ${findUnit(SECOND).name}` },
+  ...PEOPLE.filter(([id]) => ['EMP101', 'EMP102', 'EMP103', 'EMP201'].includes(id)).map(([staffNo, name, unit]) => ({
     staffNo,
     password: DEMO_STAFF_PASSWORD,
     label: `${name.split(' ')[0]}, ${findUnit(unit).name}`,
@@ -60,9 +63,10 @@ export function createSeed(now: Date = new Date()): DB {
   const joined = ago(60 * DAY).toISOString()
 
   const users: User[] = [
-    user('ADM001', 'Ruwan Jayasuriya', HEAD_OFFICE.code, 'active', joined, 'admin'),
-    ...PEOPLE.map(([staffNo, name, unit]) => user(staffNo, name, unit, 'active', joined)),
-    user('EMP104', 'Ishara Mendis', FIRST, 'pending', ago(95).toISOString()),
+    user('ADM001', 'Ruwan Jayasuriya', HEAD_OFFICE.code, joined, 'admin'),
+    user('MGR101', 'Chamari Wickrama', FIRST, joined, 'manager'),
+    user('MGR201', 'Priyan Rajapaksa', SECOND, joined, 'manager'),
+    ...PEOPLE.map(([staffNo, name, unit]) => user(staffNo, name, unit, joined)),
   ]
 
   const keys: BankKey[] = seedKeys.map((k) => ({
@@ -70,26 +74,15 @@ export function createSeed(now: Date = new Date()): DB {
     name: k.name,
     unit: k.unit,
     status: 'active',
+    assignedIds: k.assigned,
     holderId: null,
     heldSince: null,
     transferToId: null,
     transferSentAt: null,
-    requestedById: null,
+    requestToId: null,
+    requestedAt: null,
     createdAt: joined,
   }))
-
-  keys.push({
-    code: `${FIRST}-K001`,
-    name: 'Safe Deposit Room',
-    unit: FIRST,
-    status: 'pending',
-    holderId: null,
-    heldSince: null,
-    transferToId: null,
-    transferSentAt: null,
-    requestedById: 'EMP102',
-    createdAt: ago(40).toISOString(),
-  })
 
   const events: LogEvent[] = []
   const log = (e: Omit<LogEvent, 'id'>) => events.push({ ...e, id: `seed-${events.length + 1}` })
@@ -111,9 +104,6 @@ export function createSeed(now: Date = new Date()): DB {
   offered.transferToId = 'EMP101'
   offered.transferSentAt = now.toISOString()
   log({ at: offered.transferSentAt, type: 'transfer-sent', actorId: 'EMP103', subjectId: 'EMP101', keyCode: offered.code })
-
-  log({ at: ago(95).toISOString(), type: 'user-registered', actorId: 'EMP104', subjectId: 'EMP104' })
-  log({ at: ago(40).toISOString(), type: 'key-requested', actorId: 'EMP102', keyCode: `${FIRST}-K001` })
 
   events.sort((a, b) => b.at.localeCompare(a.at))
 

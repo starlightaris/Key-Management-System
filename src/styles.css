@@ -1257,3 +1257,28 @@ button.row-main {
     width: 4.5cm;
   }
 }
+
+/* ---------- roles ---------- */
+
+.partner-note {
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--info-bg);
+  color: var(--info);
+  font-weight: 500;
+}
+
+.assign-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.assign-list legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 500;
+}

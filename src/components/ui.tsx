@@ -38,9 +38,8 @@ export const Badge = ({ tone, children }: { tone: Tone; children: ReactNode }) =
 )
 
 export function KeyBadge({ item }: { item: BankKey }) {
-  if (item.status === 'pending') return <Badge tone="warn">Awaiting approval</Badge>
-  if (item.status === 'rejected') return <Badge tone="neutral">Rejected</Badge>
   if (item.status === 'retired') return <Badge tone="neutral">Retired</Badge>
+  if (item.requestToId) return <Badge tone="warn">Needs approval</Badge>
   if (item.transferToId) return <Badge tone="warn">Transfer pending</Badge>
   if (item.holderId) return <Badge tone="info">In use</Badge>
   return <Badge tone="ok">In storage</Badge>
@@ -67,8 +66,6 @@ export function TimeLeft({ item }: { item: BankKey }) {
 export function UserBadge({ status }: { status: UserStatus }) {
   const map = {
     active: ['ok', 'Active'],
-    pending: ['warn', 'Awaiting approval'],
-    rejected: ['neutral', 'Rejected'],
     deactivated: ['neutral', 'Deactivated'],
   } as const
   const [tone, label] = map[status]

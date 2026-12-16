@@ -1,6 +1,7 @@
-export type Role = 'admin' | 'employee'
-export type UserStatus = 'pending' | 'active' | 'rejected' | 'deactivated'
-export type KeyStatus = 'pending' | 'active' | 'rejected' | 'retired'
+/** admin is Head Office: sees everything, creates branch managers. */
+export type Role = 'admin' | 'manager' | 'employee'
+export type UserStatus = 'active' | 'deactivated'
+export type KeyStatus = 'active' | 'retired'
 /** What the person set out to do when they opened the scanner. */
 export type Intent = 'take' | 'return'
 
@@ -26,13 +27,17 @@ export interface BankKey {
   name: string
   unit: string
   status: KeyStatus
+  /** The people this key is fixed to. They can take it and hand it to each other directly. */
+  assignedIds: string[]
   holderId: string | null
   /** When the current holder took responsibility. */
   heldSince: string | null
   transferToId: string | null
   /** When the pending handover was offered. It expires if not accepted in time. */
   transferSentAt: string | null
-  requestedById: string | null
+  /** A handover to someone not assigned to the key, waiting for the branch manager. */
+  requestToId: string | null
+  requestedAt: string | null
   createdAt: string
 }
 
@@ -44,16 +49,17 @@ export type EventType =
   | 'transfer-declined'
   | 'transfer-cancelled'
   | 'transfer-expired'
-  | 'key-requested'
+  | 'request-sent'
+  | 'request-approved'
+  | 'request-rejected'
+  | 'request-cancelled'
   | 'key-registered'
-  | 'key-approved'
-  | 'key-rejected'
+  | 'key-assigned'
   | 'key-retired'
-  | 'user-registered'
-  | 'user-approved'
-  | 'user-rejected'
+  | 'user-created'
   | 'user-deactivated'
   | 'user-reactivated'
+  | 'password-changed'
 
 export interface LogEvent {
   id: string

@@ -1,53 +1,25 @@
-import { manageUser, reviewKey, userName } from '../data/rules'
+import { reviewRequest, userName } from '../data/rules'
 import { run, useCurrentUser, useDB } from '../data/store'
-import type { BankKey, User } from '../data/types'
-import { findUnit } from '../data/units'
+import type { BankKey } from '../data/types'
 import { formatWhen } from '../lib/format'
 import { useToast } from './ui'
 
-export function UserRequest({ person }: { person: User }) {
-  const admin = useCurrentUser()!
-  const toast = useToast()
-  const decide = (action: 'approve' | 'reject') => toast(run((d) => manageUser(d, admin.id, person.id, action)))
-
-  return (
-    <li className="row">
-      <div className="row-main">
-        <span className="cell-title">{person.name}</span>
-        <span className="cell-sub">
-          New user · <span className="mono">{person.staffNo}</span> · {findUnit(person.unit).name}
-        </span>
-        <span className="cell-sub">
-          {person.email} · {formatWhen(person.createdAt)}
-        </span>
-      </div>
-      <div className="row-actions">
-        <button type="button" className="btn btn-sm" onClick={() => decide('reject')}>
-          Reject
-        </button>
-        <button type="button" className="btn btn-sm btn-primary" onClick={() => decide('approve')}>
-          Approve
-        </button>
-      </div>
-    </li>
-  )
-}
-
-export function KeyRequest({ item }: { item: BankKey }) {
+/** A handover to someone the key is not assigned to, waiting for the branch manager. */
+export function TransferRequest({ item }: { item: BankKey }) {
   const db = useDB()
-  const admin = useCurrentUser()!
+  const manager = useCurrentUser()!
   const toast = useToast()
-  const decide = (approve: boolean) => toast(run((d) => reviewKey(d, admin.id, item.code, approve)))
+  const decide = (approve: boolean) => toast(run((d) => reviewRequest(d, manager.id, item.code, approve)))
 
   return (
     <li className="row">
       <div className="row-main">
         <span className="cell-title">{item.name}</span>
         <span className="cell-sub">
-          New key · {findUnit(item.unit).name}
+          {userName(db, item.holderId)} wants to hand it to {userName(db, item.requestToId)}
         </span>
         <span className="cell-sub">
-          Requested by {userName(db, item.requestedById)} · {formatWhen(item.createdAt)}
+          Not assigned to this key · {item.requestedAt ? formatWhen(item.requestedAt) : ''}
         </span>
       </div>
       <div className="row-actions">

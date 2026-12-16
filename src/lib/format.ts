@@ -33,25 +33,27 @@ export function describeEvent(db: DB, event: LogEvent) {
       return `${actor} cancelled the transfer of ${key} to ${other}`
     case 'transfer-expired':
       return `The handover of ${key} from ${actor} to ${other} expired`
-    case 'key-requested':
-      return `${actor} requested a new key: ${key}`
+    case 'request-sent':
+      return `${actor} asked the branch manager to hand ${key} to ${other}`
+    case 'request-approved':
+      return `${actor} approved the handover of ${key} to ${other}`
+    case 'request-rejected':
+      return `${actor} rejected the handover of ${key} to ${other}`
+    case 'request-cancelled':
+      return `${actor} cancelled the request to hand ${key} to ${other}`
     case 'key-registered':
-      return `${actor} registered ${key}`
-    case 'key-approved':
-      return `${actor} approved ${key}`
-    case 'key-rejected':
-      return `${actor} rejected ${key}`
+      return `${actor} created ${key}`
+    case 'key-assigned':
+      return `${actor} changed who ${key} is assigned to`
     case 'key-retired':
       return `${actor} retired ${key}`
-    case 'user-registered':
-      return `${other} registered for access`
-    case 'user-approved':
-      return `${actor} approved ${other}`
-    case 'user-rejected':
-      return `${actor} rejected ${other}`
+    case 'user-created':
+      return `${actor} created the account for ${other}`
     case 'user-deactivated':
       return `${actor} deactivated ${other}`
     case 'user-reactivated':
       return `${actor} reactivated ${other}`
+    case 'password-changed':
+      return `${actor} changed their password`
   }
 }

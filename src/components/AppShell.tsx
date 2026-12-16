@@ -1,11 +1,10 @@
 import {
-  FilePlus2,
   History,
   KeyRound,
   LayoutDashboard,
   LogOut,
+  UserCog,
   Users,
-  Vault,
   type LucideIcon,
 } from 'lucide-react'
 import { createContext, useContext, useState, type ReactNode } from 'react'
@@ -54,26 +53,28 @@ export function AppShell({ children }: { children: ReactNode }) {
   const db = useDB()
   const { pathname } = useLocation()
   const [scanning, setScanning] = useState<Intent | null>(null)
-  const isAdmin = user.role === 'admin'
+  const isEmployee = user.role === 'employee'
+  const waiting = db.keys.filter((k) => k.status === 'active' && k.unit === user.unit && k.requestToId).length
+  const account: NavItem = { to: '/account', label: 'Account', short: 'Account', icon: UserCog }
 
-  const items: NavItem[] = isAdmin
+  const items: NavItem[] = !isEmployee
     ? [
-        { to: '/', label: 'Overview', short: 'Overview', icon: LayoutDashboard },
         {
-          to: '/keys',
-          label: 'Keys',
-          short: 'Keys',
-          icon: KeyRound,
-          count: db.keys.filter((k) => k.status === 'pending').length,
+          to: '/',
+          label: 'Overview',
+          short: 'Overview',
+          icon: LayoutDashboard,
+          count: user.role === 'manager' ? waiting : 0,
         },
+        { to: '/keys', label: 'Keys', short: 'Keys', icon: KeyRound },
         {
           to: '/users',
-          label: 'Users',
-          short: 'Users',
+          label: user.role === 'manager' ? 'Employees' : 'People',
+          short: user.role === 'manager' ? 'Staff' : 'People',
           icon: Users,
-          count: db.users.filter((u) => u.status === 'pending').length,
         },
         { to: '/activity', label: 'Activity log', short: 'Activity', icon: History },
+        account,
       ]
     : [
         {
@@ -83,8 +84,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           icon: KeyRound,
           count: db.keys.filter((k) => k.transferToId === user.id).length,
         },
-        { to: '/branch', label: 'Branch keys', short: 'Branch', icon: Vault },
-        { to: '/requests', label: 'Request a key', short: 'Request', icon: FilePlus2 },
+        { to: '/history', label: 'History', short: 'History', icon: History },
+        account,
       ]
 
   const link = (item: NavItem, label: string, size: number) => (
@@ -110,7 +111,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="account">
             <div>
               <strong>{user.name}</strong>
-              <span className="small muted">{findUnit(user.unit).name}</span>
+              <span className="small muted">
+                {user.role === 'admin'
+                  ? 'Head Office'
+                  : `${user.role === 'manager' ? 'Branch manager' : 'Employee'} · ${findUnit(user.unit).name}`}
+              </span>
             </div>
             {signOutButton}
           </div>

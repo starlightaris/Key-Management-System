@@ -1,9 +1,15 @@
 /*
  * Every change to the data goes through these functions. Each one checks the
  * rule again against the latest data, then returns a new copy.
+ *
+ * Roles
+ *  - employee: takes, returns and hands over the keys assigned to them.
+ *  - manager (one branch): creates employees and keys, assigns people to keys,
+ *    approves handovers outside a key's assigned people.
+ *  - admin (Head Office): views everything and creates branch managers.
  */
 import type { BankKey, DB, EventType, LogEvent, User } from './types'
-import { findUnit } from './units'
+import { findUnit, UNITS } from './units'
 
 export type Result = { ok: true; db: DB; message: string } | { ok: false; error: string }
 
@@ -11,6 +17,8 @@ const fail = (error: string): Result => ({ ok: false, error })
 
 /** How long the receiver has to scan and accept a handover. */
 export const TRANSFER_MINUTES = 10
+
+export const MIN_PASSWORD = 8
 
 function newId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
@@ -55,14 +63,17 @@ export function keyConflict(db: DB, userId: string, key: BankKey) {
   )
 }
 
+/** Names the other key only to the person who has it, so nobody learns where other keys are. */
 function oneKeyError(db: DB, userId: string, key: BankKey, you: boolean) {
   const clash = keyConflict(db, userId, key)
   if (!clash) return undefined
-  const who = you ? 'You' : userName(db, userId)
-  const verb = you ? 'have' : 'has'
+  if (!you)
+    return clash.holderId === userId
+      ? `${userName(db, userId)} already has a key. Only one key at a time.`
+      : `${userName(db, userId)} has an offer to answer first.`
   return clash.holderId === userId
-    ? `${who} already ${verb} ${clash.name}. Only one key at a time.`
-    : `${who} ${verb} an offer for ${clash.name} to answer first.`
+    ? `You already have ${clash.name}. Only one key at a time.`
+    : `You have an offer for ${clash.name} to answer first.`
 }
 
 export function transferDeadline(key: BankKey) {
@@ -99,18 +110,26 @@ export function expireTransfers(db: DB, now: Date = new Date()): DB {
   }
 }
 
-/** Employees who could receive this key from its current holder. */
+/** Active employees of the key's branch other than the holder: everyone it could be handed to. */
 export function transferCandidates(db: DB, key: BankKey) {
   return db.users.filter(
     (u) => u.role === 'employee' && u.status === 'active' && u.unit === key.unit && u.id !== key.holderId,
   )
 }
 
+/** The people this key can be handed to directly. */
+export const isPartner = (key: BankKey, userId: string) => key.assignedIds.includes(userId)
+
+/** Handovers waiting for this manager's branch. */
+export function pendingRequests(db: DB, manager: User) {
+  return db.keys.filter((k) => k.status === 'active' && k.unit === manager.unit && k.requestToId)
+}
+
 /* ---------- custody ---------- */
 
 type Guard = { error: string } | { actor: User; key: BankKey }
 
-function custodyGuard(db: DB, actorId: string, code: string): Guard {
+function custodyGuard(db: DB, actorId: string, code: string, mustBeAssigned = false): Guard {
   const actor = findUser(db, actorId)
   const key = findKey(db, code)
   if (!actor || actor.status !== 'active') return { error: 'Your account is not active.' }
@@ -118,21 +137,21 @@ function custodyGuard(db: DB, actorId: string, code: string): Guard {
   if (key.status !== 'active') return { error: 'This key is not active.' }
   if (actor.role !== 'employee' || actor.unit !== key.unit)
     return { error: `Only ${findUnit(key.unit).name} staff can handle this key.` }
+  if (mustBeAssigned && !isPartner(key, actor.id)) return { error: `You are not assigned to ${key.name}.` }
   return { actor, key }
 }
 
 export function checkOut(db: DB, actorId: string, code: string, now = new Date()): Result {
-  const g = custodyGuard(db, actorId, code)
+  const g = custodyGuard(db, actorId, code, true)
   if ('error' in g) return fail(g.error)
   if (g.key.holderId) return fail(`${userName(db, g.key.holderId)} is holding this key.`)
   const busy = oneKeyError(db, actorId, g.key, true)
   if (busy) return fail(busy)
-  const at = now.toISOString()
   return commit(
     db,
     `You now have ${g.key.name}.`,
     { type: 'checkout', actorId, keyCode: code, scanned: true },
-    { key: { ...g.key, holderId: actorId, heldSince: at } },
+    { key: { ...g.key, holderId: actorId, heldSince: now.toISOString() } },
     now,
   )
 }
@@ -146,18 +165,22 @@ export function checkIn(db: DB, actorId: string, code: string, now = new Date())
     db,
     `${g.key.name} returned to storage.`,
     { type: 'checkin', actorId, keyCode: code, scanned: true },
-    { key: { ...g.key, holderId: null, heldSince: null } },
+    { key: { ...g.key, holderId: null, heldSince: null, requestToId: null, requestedAt: null } },
     now,
   )
 }
 
+/** A direct handover. It only goes to the people the key is assigned to. */
 export function sendTransfer(db: DB, actorId: string, code: string, toId: string, now = new Date()): Result {
   const g = custodyGuard(db, actorId, code)
   if ('error' in g) return fail(g.error)
   if (g.key.holderId !== actorId) return fail('You are not holding this key.')
   if (g.key.transferToId) return fail('A transfer is already pending.')
+  if (g.key.requestToId) return fail('Cancel your request to the branch manager first.')
   const to = transferCandidates(db, g.key).find((u) => u.id === toId)
   if (!to) return fail('Choose an active colleague from this branch.')
+  if (!isPartner(g.key, toId))
+    return fail(`${g.key.name} can only go straight to its assigned people. Ask your branch manager to approve ${to.name}.`)
   const busy = oneKeyError(db, toId, g.key, false)
   if (busy) return fail(busy)
   return commit(
@@ -169,7 +192,41 @@ export function sendTransfer(db: DB, actorId: string, code: string, toId: string
   )
 }
 
+/** A handover to someone the key is not assigned to. The branch manager decides. */
+export function requestTransfer(db: DB, actorId: string, code: string, toId: string, now = new Date()): Result {
+  const g = custodyGuard(db, actorId, code)
+  if ('error' in g) return fail(g.error)
+  if (g.key.holderId !== actorId) return fail('You are not holding this key.')
+  if (g.key.transferToId) return fail('A transfer is already pending.')
+  if (g.key.requestToId) return fail('You already have a request waiting for the branch manager.')
+  const to = transferCandidates(db, g.key).find((u) => u.id === toId)
+  if (!to) return fail('Choose an active colleague from this branch.')
+  if (isPartner(g.key, toId)) return fail(`${to.name} is assigned to this key. Send it directly.`)
+  // The one-key rule is checked when the manager approves, so a request can name anyone in the branch.
+  return commit(
+    db,
+    `Request sent to your branch manager to hand ${g.key.name} to ${to.name}.`,
+    { type: 'request-sent', actorId, subjectId: toId, keyCode: code },
+    { key: { ...g.key, requestToId: toId, requestedAt: now.toISOString() } },
+    now,
+  )
+}
+
+export function cancelRequest(db: DB, actorId: string, code: string, now = new Date()): Result {
+  const g = custodyGuard(db, actorId, code)
+  if ('error' in g) return fail(g.error)
+  if (g.key.holderId !== actorId || !g.key.requestToId) return fail('There is no request to cancel.')
+  return commit(
+    db,
+    'Request cancelled.',
+    { type: 'request-cancelled', actorId, subjectId: g.key.requestToId, keyCode: code },
+    { key: { ...g.key, requestToId: null, requestedAt: null } },
+    now,
+  )
+}
+
 export function acceptTransfer(db: DB, actorId: string, code: string, now = new Date()): Result {
+  // An offer to this person is enough: a manager-approved handover goes to someone not assigned.
   const g = custodyGuard(db, actorId, code)
   if ('error' in g) return fail(g.error)
   const lapsed = db.events.find((e) => e.keyCode === code)
@@ -216,7 +273,89 @@ export function cancelTransfer(db: DB, actorId: string, code: string, now = new 
   )
 }
 
-/* ---------- keys ---------- */
+/* ---------- branch manager ---------- */
+
+function managerOf(db: DB, actorId: string, unit?: string) {
+  const actor = findUser(db, actorId)
+  if (!actor || actor.status !== 'active' || actor.role !== 'manager') return undefined
+  return !unit || actor.unit === unit ? actor : undefined
+}
+
+function adminOf(db: DB, actorId: string) {
+  const actor = findUser(db, actorId)
+  return actor?.role === 'admin' && actor.status === 'active' ? actor : undefined
+}
+
+/** Approves or rejects a handover to someone outside the key's assigned people. */
+export function reviewRequest(db: DB, actorId: string, code: string, approve: boolean, now = new Date()): Result {
+  const key = findKey(db, code)
+  if (!key || !managerOf(db, actorId, key.unit)) return fail('Only the branch manager can decide this.')
+  if (key.status !== 'active' || !key.requestToId || !key.holderId) return fail('This request has already been handled.')
+  const to = findUser(db, key.requestToId)!
+  const cleared = { ...key, requestToId: null, requestedAt: null }
+
+  if (!approve)
+    return commit(
+      db,
+      'Request rejected.',
+      { type: 'request-rejected', actorId, subjectId: to.id, keyCode: code },
+      { key: cleared },
+      now,
+    )
+
+  if (to.status !== 'active') return fail(`${to.name} is not active. Reject this request.`)
+  const busy = oneKeyError(db, to.id, key, false)
+  if (busy) return fail(`${busy} Wait, or reject this request.`)
+  return commit(
+    db,
+    `Approved. ${to.name} now has ${TRANSFER_MINUTES} minutes to accept ${key.name}.`,
+    { type: 'request-approved', actorId, subjectId: to.id, keyCode: code },
+    { key: { ...cleared, transferToId: to.id, transferSentAt: now.toISOString() } },
+    now,
+  )
+}
+
+/** Every person has to be an active employee of the branch. */
+function checkAssignees(db: DB, unit: string, ids: string[]) {
+  const bad = ids.find((id) => {
+    const u = findUser(db, id)
+    return !u || u.role !== 'employee' || u.status !== 'active' || u.unit !== unit
+  })
+  return bad ? 'Assign active employees of this branch only.' : undefined
+}
+
+export function createKey(
+  db: DB,
+  actorId: string,
+  input: { name: string; assignedIds: string[] },
+  now = new Date(),
+): Result {
+  const manager = managerOf(db, actorId)
+  if (!manager) return fail('Only a branch manager can create keys.')
+  const name = input.name.trim()
+  if (!name) return fail('Enter a key name.')
+  if (db.keys.some((k) => k.unit === manager.unit && k.status === 'active' && k.name.toLowerCase() === name.toLowerCase()))
+    return fail('A key with this name already exists for this branch.')
+  const assignedIds = [...new Set(input.assignedIds)]
+  const bad = checkAssignees(db, manager.unit, assignedIds)
+  if (bad) return fail(bad)
+
+  const key: BankKey = {
+    code: nextKeyCode(db, manager.unit),
+    name,
+    unit: manager.unit,
+    status: 'active',
+    assignedIds,
+    holderId: null,
+    heldSince: null,
+    transferToId: null,
+    transferSentAt: null,
+    requestToId: null,
+    requestedAt: null,
+    createdAt: now.toISOString(),
+  }
+  return commit(db, `${name} created. Its QR code is ready.`, { type: 'key-registered', actorId, keyCode: key.code }, { key }, now)
+}
 
 function nextKeyCode(db: DB, unit: string) {
   const pattern = new RegExp(`^${unit}-K(\\d+)$`)
@@ -224,151 +363,129 @@ function nextKeyCode(db: DB, unit: string) {
   return `${unit}-K${String(highest + 1).padStart(3, '0')}`
 }
 
-/** Employees raise a request. Keys added by an admin are active straight away. */
-export function addKey(
-  db: DB,
-  actorId: string,
-  input: { name: string; unit: string },
-  now = new Date(),
-): Result {
-  const actor = findUser(db, actorId)
-  if (!actor || actor.status !== 'active') return fail('Your account is not active.')
-  const name = input.name.trim()
-  if (!name) return fail('Enter a key name.')
-  const duplicate = db.keys.some(
-    (k) =>
-      k.unit === input.unit &&
-      k.name.toLowerCase() === name.toLowerCase() &&
-      (k.status === 'active' || k.status === 'pending'),
-  )
-  if (duplicate) return fail('A key with this name already exists for that branch.')
-
-  const isAdmin = actor.role === 'admin'
-  const key: BankKey = {
-    code: nextKeyCode(db, input.unit),
-    name,
-    unit: input.unit,
-    status: isAdmin ? 'active' : 'pending',
-    holderId: null,
-    heldSince: null,
-    transferToId: null,
-    transferSentAt: null,
-    requestedById: isAdmin ? null : actorId,
-    createdAt: now.toISOString(),
-  }
-  return commit(
-    db,
-    isAdmin ? `${name} registered. Its QR code is ready.` : 'Request sent to Head Office.',
-    { type: isAdmin ? 'key-registered' : 'key-requested', actorId, keyCode: key.code },
-    { key },
-    now,
-  )
-}
-
-function adminGuard(db: DB, actorId: string) {
-  const actor = findUser(db, actorId)
-  return actor?.role === 'admin' && actor.status === 'active'
-}
-
-export function reviewKey(
-  db: DB,
-  actorId: string,
-  code: string,
-  approve: boolean,
-  now = new Date(),
-): Result {
-  if (!adminGuard(db, actorId)) return fail('Admin access required.')
+/** Replaces the people a key is fixed to. */
+export function assignKey(db: DB, actorId: string, code: string, ids: string[], now = new Date()): Result {
   const key = findKey(db, code)
-  if (!key || key.status !== 'pending') return fail('This request has already been handled.')
+  if (!key || !managerOf(db, actorId, key.unit)) return fail('Only the branch manager can assign this key.')
+  if (key.status !== 'active') return fail('This key is not active.')
+  const assignedIds = [...new Set(ids)]
+  const bad = checkAssignees(db, key.unit, assignedIds)
+  if (bad) return fail(bad)
   return commit(
     db,
-    approve ? `${key.name} approved. Its QR code is now active.` : `${key.name} rejected.`,
-    { type: approve ? 'key-approved' : 'key-rejected', actorId, keyCode: code },
-    { key: { ...key, status: approve ? 'active' : 'rejected' } },
+    `${key.name} assigned to ${assignedIds.length} ${assignedIds.length === 1 ? 'person' : 'people'}.`,
+    { type: 'key-assigned', actorId, keyCode: code },
+    { key: { ...key, assignedIds } },
     now,
   )
 }
 
 export function retireKey(db: DB, actorId: string, code: string, now = new Date()): Result {
-  if (!adminGuard(db, actorId)) return fail('Admin access required.')
   const key = findKey(db, code)
-  if (!key || key.status !== 'active') return fail('This key is not active.')
+  if (!key || !managerOf(db, actorId, key.unit)) return fail('Only the branch manager can retire this key.')
+  if (key.status !== 'active') return fail('This key is not active.')
   if (key.holderId) return fail('The key must be returned before it can be retired.')
   return commit(
     db,
     `${key.name} retired.`,
     { type: 'key-retired', actorId, keyCode: code },
-    { key: { ...key, status: 'retired' } },
+    { key: { ...key, status: 'retired', transferToId: null, transferSentAt: null } },
     now,
   )
 }
 
 /* ---------- users ---------- */
 
-export function register(
-  db: DB,
-  input: { name: string; staffNo: string; email: string; unit: string; password: string },
-  now = new Date(),
-): Result {
+interface NewPerson {
+  name: string
+  staffNo: string
+  email: string
+  password: string
+}
+
+function buildUser(db: DB, input: NewPerson, role: User['role'], unit: string, now: Date): User | string {
   const staffNo = input.staffNo.trim().toUpperCase()
   const email = input.email.trim().toLowerCase()
   const name = input.name.trim()
-  if (!name || !staffNo || !email || !input.unit) return fail('Fill in every field.')
-  if (!/^\S+@\S+\.\S+$/.test(email)) return fail('Enter a valid email address.')
-  if (input.password.length < 8) return fail('Use at least 8 characters for the password.')
-
-  const existing = db.users.find((u) => u.staffNo === staffNo)
-  if (existing && existing.status !== 'rejected') return fail('That staff number is already registered.')
-  if (db.users.some((u) => u.email === email && u.staffNo !== staffNo && u.status !== 'rejected'))
-    return fail('That email is already registered.')
-
-  const user: User = {
-    id: staffNo,
-    staffNo,
-    name,
-    email,
-    unit: input.unit,
-    password: input.password,
-    role: 'employee',
-    status: 'pending',
-    createdAt: now.toISOString(),
-  }
-  return commit(
-    db,
-    'Registration sent for approval.',
-    { type: 'user-registered', actorId: user.id, subjectId: user.id },
-    { user },
-    now,
-  )
+  if (!name || !staffNo || !email) return 'Fill in every field.'
+  if (!/^\S+@\S+\.\S+$/.test(email)) return 'Enter a valid email address.'
+  if (input.password.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters for the password.`
+  if (db.users.some((u) => u.staffNo === staffNo)) return 'That staff number is already in use.'
+  if (db.users.some((u) => u.email === email)) return 'That email is already in use.'
+  return { id: staffNo, staffNo, name, email, unit, password: input.password, role, status: 'active', createdAt: now.toISOString() }
 }
 
-export type UserAction = 'approve' | 'reject' | 'deactivate' | 'reactivate'
+/** A branch manager creates an employee account for their own branch. */
+export function createEmployee(db: DB, actorId: string, input: NewPerson, now = new Date()): Result {
+  const manager = managerOf(db, actorId)
+  if (!manager) return fail('Only a branch manager can create employees.')
+  const user = buildUser(db, input, 'employee', manager.unit, now)
+  if (typeof user === 'string') return fail(user)
+  return commit(db, `${user.name} can now sign in.`, { type: 'user-created', actorId, subjectId: user.id }, { user }, now)
+}
 
+/** Head Office creates a branch manager. */
+export function createManager(db: DB, actorId: string, input: NewPerson & { unit: string }, now = new Date()): Result {
+  if (!adminOf(db, actorId)) return fail('Only Head Office can create branch managers.')
+  if (!UNITS.some((u) => u.code === input.unit)) return fail('Choose a branch.')
+  const user = buildUser(db, input, 'manager', input.unit, now)
+  if (typeof user === 'string') return fail(user)
+  return commit(db, `${user.name} can now sign in as branch manager.`, { type: 'user-created', actorId, subjectId: user.id }, { user }, now)
+}
+
+export type UserAction = 'deactivate' | 'reactivate'
+
+/** Managers handle their own branch's employees. Head Office handles branch managers. */
 export function manageUser(db: DB, actorId: string, userId: string, action: UserAction, now = new Date()): Result {
-  if (!adminGuard(db, actorId)) return fail('Admin access required.')
+  const actor = findUser(db, actorId)
   const user = findUser(db, userId)
-  if (!user || user.role === 'admin') return fail('This account cannot be changed.')
+  if (!actor || actor.status !== 'active' || !user) return fail('This account cannot be changed.')
+  const allowed =
+    (actor.role === 'manager' && user.role === 'employee' && user.unit === actor.unit) ||
+    (actor.role === 'admin' && user.role === 'manager')
+  if (!allowed) return fail('This account cannot be changed.')
 
-  const steps = {
-    approve: { from: 'pending', to: 'active', type: 'user-approved', done: 'approved' },
-    reject: { from: 'pending', to: 'rejected', type: 'user-rejected', done: 'rejected' },
-    deactivate: { from: 'active', to: 'deactivated', type: 'user-deactivated', done: 'deactivated' },
-    reactivate: { from: 'deactivated', to: 'active', type: 'user-reactivated', done: 'reactivated' },
-  } as const
-  const step = steps[action]
-  if (user.status !== step.from) return fail('This account has already been updated.')
+  const from = action === 'deactivate' ? 'active' : 'deactivated'
+  if (user.status !== from) return fail('This account has already been updated.')
 
   if (action === 'deactivate') {
-    const tied = db.keys.filter((k) => k.holderId === userId || k.transferToId === userId)
+    const tied = db.keys.filter((k) => k.holderId === userId || k.transferToId === userId || k.requestToId === userId)
     if (tied.length)
-      return fail(`${user.name} still has keys or pending transfers: ${tied.map((k) => k.name).join(', ')}.`)
+      return fail(`${user.name} still has keys, offers or requests: ${tied.map((k) => k.name).join(', ')}.`)
   }
 
+  const result = commit(
+    db,
+    `${user.name} ${action === 'deactivate' ? 'deactivated' : 'reactivated'}.`,
+    { type: action === 'deactivate' ? 'user-deactivated' : 'user-reactivated', actorId, subjectId: userId },
+    { user: { ...user, status: action === 'deactivate' ? 'deactivated' : 'active' } },
+    now,
+  )
+  if (!result.ok || action === 'reactivate') return result
+  // A person who is switched off stops being a partner on any key.
+  const keys = result.db.keys.map((k) =>
+    k.assignedIds.includes(userId) ? { ...k, assignedIds: k.assignedIds.filter((id) => id !== userId) } : k,
+  )
+  return { ...result, db: { ...result.db, keys } }
+}
+
+export function changePassword(
+  db: DB,
+  userId: string,
+  current: string,
+  next: string,
+  now = new Date(),
+): Result {
+  const user = findUser(db, userId)
+  if (!user || user.status !== 'active') return fail('Your account is not active.')
+  if (user.password !== current) return fail('Your current password is not right.')
+  if (next.length < MIN_PASSWORD) return fail(`Use at least ${MIN_PASSWORD} characters for the new password.`)
+  if (next === current) return fail('Choose a different password from the current one.')
   return commit(
     db,
-    `${user.name} ${step.done}.`,
-    { type: step.type, actorId, subjectId: userId },
-    { user: { ...user, status: step.to } },
+    'Password changed.',
+    { type: 'password-changed', actorId: userId, subjectId: userId },
+    { user: { ...user, password: next } },
     now,
   )
 }

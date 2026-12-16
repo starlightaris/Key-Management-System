@@ -1,53 +1,51 @@
 import { Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { KeyRequest } from '../../components/Approvals'
+import { AssignPeople } from '../../components/AssignPeople'
 import { KeyTable } from '../../components/KeyTable'
 import { KeyView } from '../../components/KeyView'
-import { Dialog, Field, PageHead, Tabs, useToast } from '../../components/ui'
-import { addKey, userName } from '../../data/rules'
+import { Dialog, Field, PageHead, useToast } from '../../components/ui'
+import { createKey, userName } from '../../data/rules'
 import { run, useCurrentUser, useDB } from '../../data/store'
-import { UNITS } from '../../data/units'
+import { findUnit, UNITS } from '../../data/units'
 
-function RegisterKey({ onClose }: { onClose: () => void }) {
-  const admin = useCurrentUser()!
+function CreateKey({ onClose }: { onClose: () => void }) {
+  const manager = useCurrentUser()!
   const toast = useToast()
   const [name, setName] = useState('')
-  const [unit, setUnit] = useState('')
+  const [assignedIds, setAssignedIds] = useState<string[]>([])
   const [error, setError] = useState('')
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    const result = run((d) => addKey(d, admin.id, { name, unit }))
+    const result = run((d) => createKey(d, manager.id, { name, assignedIds }))
     if (!result.ok) return setError(result.error)
     toast(result)
     onClose()
   }
 
   return (
-    <Dialog title="Register key" onClose={onClose}>
+    <Dialog title="Create key" onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <Field label="Key name">
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+          <input
+            className="input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Records Room"
+            required
+            autoFocus
+          />
         </Field>
-        <Field label="Branch">
-          <select className="input" value={unit} onChange={(e) => setUnit(e.target.value)} required>
-            <option value="" disabled>
-              Select
-            </option>
-            {UNITS.map((u) => (
-              <option key={u.code} value={u.code}>
-                {u.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <p className="small muted">Branch: {findUnit(manager.unit).name}</p>
+        <AssignPeople unit={manager.unit} value={assignedIds} onChange={setAssignedIds} />
+        <p className="small muted">Only these people can take the key and hand it to each other directly.</p>
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
-        <button className="btn btn-primary">Register</button>
+        <button className="btn btn-primary">Create key</button>
       </form>
     </Dialog>
   )
@@ -55,54 +53,53 @@ function RegisterKey({ onClose }: { onClose: () => void }) {
 
 export function Keys() {
   const db = useDB()
-  const [tab, setTab] = useState<'all' | 'requests'>('all')
+  const user = useCurrentUser()!
+  const isManager = user.role === 'manager'
   const [search, setSearch] = useState('')
   const [unit, setUnit] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
 
-  const requests = db.keys.filter((k) => k.status === 'pending')
   const query = search.trim().toLowerCase()
   const keys = db.keys.filter(
     (k) =>
-      (k.status === 'active' || k.status === 'retired') &&
+      (!isManager || k.unit === user.unit) &&
       (!unit || k.unit === unit) &&
-      (!query || `${k.name} ${k.holderId ? userName(db, k.holderId) : ''}`.toLowerCase().includes(query)),
+      (!query ||
+        `${k.name} ${k.holderId ? userName(db, k.holderId) : ''} ${k.assignedIds.map((id) => userName(db, id)).join(' ')}`
+          .toLowerCase()
+          .includes(query)),
   )
 
   return (
     <div className="page">
-      <PageHead title="Keys" sub="Register keys, print QR tags and trace custody">
-        <div className="row-actions">
-          <Link className="btn" to="/tags">
-            QR tags
-          </Link>
-          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-            <Plus size={18} /> Register key
-          </button>
-        </div>
+      <PageHead
+        title="Keys"
+        sub={isManager ? `Create keys and choose who they are assigned to at ${findUnit(user.unit).name}` : 'Every key, view only'}
+      >
+        {isManager && (
+          <div className="row-actions">
+            <Link className="btn" to="/tags">
+              QR tags
+            </Link>
+            <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+              <Plus size={18} /> Create key
+            </button>
+          </div>
+        )}
       </PageHead>
 
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        items={[
-          { value: 'all', label: 'All keys' },
-          { value: 'requests', label: 'Requests', count: requests.length },
-        ]}
-      />
-
-      {tab === 'all' ? (
-        <section className="section">
-          <div className="toolbar">
-            <input
-              className="input search"
-              type="search"
-              placeholder="Search key or holder"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Search keys"
-            />
+      <section className="section">
+        <div className="toolbar">
+          <input
+            className="input search"
+            type="search"
+            placeholder="Search key, holder or assigned person"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search keys"
+          />
+          {!isManager && (
             <select
               className="input"
               value={unit}
@@ -116,31 +113,19 @@ export function Keys() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="panel">
-            <KeyTable keys={keys} onOpen={setOpen} showUnit empty="No keys match." />
-          </div>
-        </section>
-      ) : (
-        <div className="panel">
-          {requests.length === 0 ? (
-            <p className="empty">No key requests waiting.</p>
-          ) : (
-            <ul className="list">
-              {requests.map((k) => (
-                <KeyRequest key={k.code} item={k} />
-              ))}
-            </ul>
           )}
         </div>
-      )}
+        <div className="panel">
+          <KeyTable keys={keys} onOpen={setOpen} showUnit={!isManager} empty="No keys match." />
+        </div>
+      </section>
 
       {open && (
         <Dialog title="Key" side onClose={() => setOpen(null)}>
           <KeyView code={open} onDone={() => setOpen(null)} />
         </Dialog>
       )}
-      {adding && <RegisterKey onClose={() => setAdding(false)} />}
+      {adding && <CreateKey onClose={() => setAdding(false)} />}
     </div>
   )
 }

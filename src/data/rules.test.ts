@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import {
   acceptTransfer,
-  addKey,
+  assignKey,
+  cancelRequest,
+  changePassword,
   checkIn,
   checkOut,
+  createEmployee,
+  createKey,
+  createManager,
   declineTransfer,
   expireTransfers,
   findKey,
   findUser,
   manageUser,
-  register,
+  requestTransfer,
   retireKey,
-  reviewKey,
+  reviewRequest,
   sendTransfer,
   type Result,
 } from './rules'
@@ -25,8 +30,15 @@ function ok(result: Result) {
   return result.db
 }
 
+const error = (result: Result) => (result.ok ? '' : result.error)
+
 /** Nadia (EMP101) starts with an offer pending, so she answers it to be free. */
 const freeSeed = () => ok(declineTransfer(seed(), 'EMP101', 'CFB-CSH-01', now))
+
+/** Nadia and Amara are both free. Kasun (EMP102) still holds Main Vault Key A. */
+const twoFree = () => ok(checkIn(freeSeed(), 'EMP103', 'CFB-CSH-01', now))
+
+const person = { name: 'Test Person', staffNo: 'emp900', email: 'test@demobank.test', password: 'longenough' }
 
 describe('custody', () => {
   it('checks a key out and back in', () => {
@@ -34,6 +46,10 @@ describe('custody', () => {
     expect(findKey(db, 'CFB-ATM-01')?.holderId).toBe('EMP101')
     db = ok(checkIn(db, 'EMP101', 'CFB-ATM-01', now))
     expect(findKey(db, 'CFB-ATM-01')?.holderId).toBeNull()
+  })
+
+  it('only lets the assigned people take a key', () => {
+    expect(error(checkOut(freeSeed(), 'EMP101', 'CFB-ENT-01', now))).toContain('not assigned')
   })
 
   it('keeps the sender responsible until the receiver accepts', () => {
@@ -54,31 +70,20 @@ describe('custody', () => {
     const lapsed = expireTransfers(sent, minutes(11))
     expect(findKey(lapsed, 'CFB-CSH-01')).toMatchObject({ holderId: 'EMP103', transferToId: null })
     expect(lapsed.events.filter((e) => e.type === 'transfer-expired' && e.keyCode === 'CFB-CSH-01')).toHaveLength(1)
-    const late = acceptTransfer(lapsed, 'EMP101', 'CFB-CSH-01', minutes(11))
-    expect(late.ok ? '' : late.error).toContain('expired')
+    expect(error(acceptTransfer(lapsed, 'EMP101', 'CFB-CSH-01', minutes(11)))).toContain('expired')
     expect(checkIn(lapsed, 'EMP103', 'CFB-CSH-01', minutes(11)).ok).toBe(true)
   })
 
   it('lets a person hold only one key at a time', () => {
-    // Already holding a key.
-    const held = checkOut(seed(), 'EMP102', 'CFB-ATM-01', now)
-    expect(held.ok ? '' : held.error).toContain('already have')
+    expect(error(checkOut(seed(), 'EMP102', 'CFB-ENT-01', now))).toContain('already have')
     // An unanswered offer counts too.
-    const offered = checkOut(seed(), 'EMP101', 'CFB-ATM-01', now)
-    expect(offered.ok ? '' : offered.error).toContain('offer')
+    expect(error(checkOut(seed(), 'EMP101', 'CFB-ATM-01', now))).toContain('offer')
     // Once free, one key is fine and a second is not.
     const db = ok(checkOut(freeSeed(), 'EMP101', 'CFB-ATM-01', now))
     expect(checkOut(db, 'EMP101', 'CFB-VLT-B', now).ok).toBe(false)
-    // A key cannot be handed to someone who already has one.
     expect(sendTransfer(db, 'EMP103', 'CFB-CSH-01', 'EMP101', now).ok).toBe(false)
-    expect(sendTransfer(db, 'EMP103', 'CFB-CSH-01', 'EMP102', now).ok).toBe(false)
-  })
-
-  it('applies to every key, not only vault keys', () => {
-    const db = ok(checkOut(freeSeed(), 'EMP101', 'CFB-ENT-01', now))
-    expect(checkOut(db, 'EMP101', 'CFB-ATM-01', now).ok).toBe(false)
-    const back = ok(checkIn(db, 'EMP101', 'CFB-ENT-01', now))
-    expect(checkOut(back, 'EMP101', 'CFB-ATM-01', now).ok).toBe(true)
+    const back = ok(checkIn(db, 'EMP101', 'CFB-ATM-01', now))
+    expect(checkOut(back, 'EMP101', 'CFB-VLT-B', now).ok).toBe(true)
   })
 
   it('refuses keys from another branch', () => {
@@ -86,8 +91,7 @@ describe('custody', () => {
   })
 
   it('refuses a key someone else is holding', () => {
-    const result = checkOut(freeSeed(), 'EMP101', 'CFB-VLT-A', now)
-    expect(result.ok ? '' : result.error).toContain('holding')
+    expect(error(checkOut(freeSeed(), 'EMP101', 'CFB-VLT-A', now))).toContain('holding')
   })
 
   it('seeds nobody with more than one key', () => {
@@ -95,38 +99,155 @@ describe('custody', () => {
     const tied = db.users.map((u) => db.keys.filter((k) => k.holderId === u.id || k.transferToId === u.id).length)
     expect(Math.max(...tied)).toBe(1)
   })
+
+  it('keeps managers and Head Office away from custody', () => {
+    expect(checkOut(seed(), 'MGR101', 'CFB-ATM-01', now).ok).toBe(false)
+    expect(checkOut(seed(), 'ADM001', 'CFB-ATM-01', now).ok).toBe(false)
+  })
 })
 
-describe('approvals', () => {
-  it('activates a new registration', () => {
-    let db = ok(
-      register(
-        seed(),
-        { name: 'Test Person', staffNo: 'emp900', email: 'test@demobank.test', unit: 'CFB', password: 'longenough' },
-        now,
-      ),
-    )
-    expect(findUser(db, 'EMP900')?.status).toBe('pending')
-    expect(checkOut(db, 'EMP900', 'CFB-ATM-01', now).ok).toBe(false)
-    db = ok(manageUser(db, 'ADM001', 'EMP900', 'approve', now))
-    expect(checkOut(db, 'EMP900', 'CFB-ATM-01', now).ok).toBe(true)
+describe('handovers', () => {
+  it('goes straight only to the people the key is assigned to', () => {
+    expect(sendTransfer(freeSeed(), 'EMP102', 'CFB-VLT-A', 'EMP101', now).ok).toBe(true)
+    expect(error(sendTransfer(twoFree(), 'EMP102', 'CFB-VLT-A', 'EMP103', now))).toContain('assigned people')
   })
 
-  it('only lets a requested key work after approval', () => {
-    let db = ok(addKey(freeSeed(), 'EMP101', { name: 'Archive Room', unit: 'CFB' }, now))
+  it('needs the branch manager to approve anyone else', () => {
+    let db = twoFree()
+    expect(error(requestTransfer(db, 'EMP102', 'CFB-VLT-A', 'EMP101', now))).toContain('directly')
+
+    db = ok(requestTransfer(db, 'EMP102', 'CFB-VLT-A', 'EMP103', now))
+    expect(findKey(db, 'CFB-VLT-A')).toMatchObject({ requestToId: 'EMP103', transferToId: null })
+    expect(sendTransfer(db, 'EMP102', 'CFB-VLT-A', 'EMP101', now).ok).toBe(false)
+
+    // Only the manager of this branch decides.
+    expect(reviewRequest(db, 'EMP102', 'CFB-VLT-A', true, now).ok).toBe(false)
+    expect(reviewRequest(db, 'MGR201', 'CFB-VLT-A', true, now).ok).toBe(false)
+    expect(reviewRequest(db, 'ADM001', 'CFB-VLT-A', true, now).ok).toBe(false)
+
+    db = ok(reviewRequest(db, 'MGR101', 'CFB-VLT-A', true, now))
+    expect(findKey(db, 'CFB-VLT-A')).toMatchObject({ holderId: 'EMP102', requestToId: null, transferToId: 'EMP103' })
+
+    // Amara is not assigned, but the approval lets her accept. Then she cannot take it again.
+    db = ok(acceptTransfer(db, 'EMP103', 'CFB-VLT-A', now))
+    expect(findKey(db, 'CFB-VLT-A')?.holderId).toBe('EMP103')
+    db = ok(checkIn(db, 'EMP103', 'CFB-VLT-A', now))
+    expect(error(checkOut(db, 'EMP103', 'CFB-VLT-A', now))).toContain('not assigned')
+  })
+
+  it('lets the manager reject, and the sender cancel', () => {
+    const asked = ok(requestTransfer(twoFree(), 'EMP102', 'CFB-VLT-A', 'EMP103', now))
+    const rejected = ok(reviewRequest(asked, 'MGR101', 'CFB-VLT-A', false, now))
+    expect(findKey(rejected, 'CFB-VLT-A')).toMatchObject({ requestToId: null, transferToId: null, holderId: 'EMP102' })
+    expect(reviewRequest(rejected, 'MGR101', 'CFB-VLT-A', true, now).ok).toBe(false)
+
+    const cancelled = ok(cancelRequest(asked, 'EMP102', 'CFB-VLT-A', now))
+    expect(findKey(cancelled, 'CFB-VLT-A')?.requestToId).toBeNull()
+  })
+
+  it('lets a request name someone who already has a key, but the manager cannot approve it yet', () => {
+    // Amara holds the Cash Cabinet and is not assigned to Main Vault Key A.
+    const db = ok(requestTransfer(freeSeed(), 'EMP102', 'CFB-VLT-A', 'EMP103', now))
+    expect(findKey(db, 'CFB-VLT-A')?.requestToId).toBe('EMP103')
+    expect(error(reviewRequest(db, 'MGR101', 'CFB-VLT-A', true, now))).toContain('already has')
+    expect(reviewRequest(db, 'MGR101', 'CFB-VLT-A', false, now).ok).toBe(true)
+  })
+
+  it('will not approve a handover to someone who has since taken a key', () => {
+    let db = ok(requestTransfer(twoFree(), 'EMP102', 'CFB-VLT-A', 'EMP103', now))
+    db = ok(checkOut(db, 'EMP103', 'CFB-ENT-01', now))
+    expect(error(reviewRequest(db, 'MGR101', 'CFB-VLT-A', true, now))).toContain('already has')
+  })
+
+  it('drops a waiting request when the key is returned', () => {
+    let db = ok(requestTransfer(twoFree(), 'EMP102', 'CFB-VLT-A', 'EMP103', now))
+    db = ok(checkIn(db, 'EMP102', 'CFB-VLT-A', now))
+    expect(findKey(db, 'CFB-VLT-A')?.requestToId).toBeNull()
+  })
+})
+
+describe('keys', () => {
+  it('lets a branch manager create a key and fix it to people', () => {
+    let db = ok(createKey(seed(), 'MGR101', { name: 'Archive Room', assignedIds: ['EMP101', 'EMP103'] }, now))
     const code = db.events[0].keyCode!
-    expect(code).toBe('CFB-K002')
-    expect(checkOut(db, 'EMP101', code, now).ok).toBe(false)
-    db = ok(reviewKey(db, 'ADM001', code, true, now))
-    expect(checkOut(db, 'EMP101', code, now).ok).toBe(true)
+    expect(code).toBe('CFB-K001')
+    expect(findKey(db, code)).toMatchObject({ unit: 'CFB', status: 'active', assignedIds: ['EMP101', 'EMP103'] })
+
+    db = ok(checkIn(freeSeed(), 'EMP103', 'CFB-CSH-01', now))
+    db = ok(createKey(db, 'MGR101', { name: 'Archive Room', assignedIds: ['EMP103'] }, now))
+    expect(checkOut(db, 'EMP103', 'CFB-K001', now).ok).toBe(true)
+    expect(checkOut(db, 'EMP101', 'CFB-K001', now).ok).toBe(false)
   })
 
-  it('blocks deactivating or retiring while a key is out', () => {
+  it('only lets managers create keys, with people from their own branch', () => {
+    const input = { name: 'Archive Room', assignedIds: ['EMP101'] }
+    expect(createKey(seed(), 'ADM001', input, now).ok).toBe(false)
+    expect(createKey(seed(), 'EMP101', input, now).ok).toBe(false)
+    expect(createKey(seed(), 'MGR101', { ...input, assignedIds: ['EMP201'] }, now).ok).toBe(false)
+    expect(createKey(seed(), 'MGR101', { ...input, assignedIds: ['MGR101'] }, now).ok).toBe(false)
+    expect(createKey(seed(), 'MGR101', { ...input, name: 'cash cabinet' }, now).ok).toBe(false)
+  })
+
+  it('changes who a key is fixed to', () => {
+    const db = ok(assignKey(freeSeed(), 'MGR101', 'CFB-ENT-01', ['EMP101'], now))
+    expect(checkOut(db, 'EMP101', 'CFB-ENT-01', now).ok).toBe(true)
+    expect(checkOut(db, 'EMP103', 'CFB-ENT-01', now).ok).toBe(false)
+    expect(assignKey(seed(), 'MGR201', 'CFB-ENT-01', ['EMP101'], now).ok).toBe(false)
+    expect(assignKey(seed(), 'EMP101', 'CFB-ENT-01', ['EMP101'], now).ok).toBe(false)
+  })
+
+  it('blocks retiring a key while it is out', () => {
+    expect(retireKey(seed(), 'MGR101', 'CFB-VLT-A', now).ok).toBe(false)
+    expect(retireKey(seed(), 'MGR101', 'CFB-VLT-B', now).ok).toBe(true)
+    expect(retireKey(seed(), 'MGR201', 'CFB-VLT-B', now).ok).toBe(false)
+  })
+})
+
+describe('accounts', () => {
+  it('lets a branch manager create an employee for their own branch', () => {
+    const db = ok(createEmployee(seed(), 'MGR101', person, now))
+    expect(findUser(db, 'EMP900')).toMatchObject({ role: 'employee', unit: 'CFB', status: 'active' })
+    expect(createEmployee(db, 'MGR101', person, now).ok).toBe(false)
+    expect(createEmployee(seed(), 'EMP101', person, now).ok).toBe(false)
+    expect(createEmployee(seed(), 'ADM001', person, now).ok).toBe(false)
+    expect(createEmployee(seed(), 'MGR101', { ...person, password: 'short' }, now).ok).toBe(false)
+  })
+
+  it('lets Head Office create branch managers, and nobody else', () => {
+    const input = { ...person, staffNo: 'mgr900', unit: 'KDY' }
+    const db = ok(createManager(seed(), 'ADM001', input, now))
+    expect(findUser(db, 'MGR900')).toMatchObject({ role: 'manager', unit: 'KDY' })
+    expect(createManager(seed(), 'MGR101', input, now).ok).toBe(false)
+    expect(createManager(seed(), 'ADM001', { ...input, unit: 'XXX' }, now).ok).toBe(false)
+  })
+
+  it('lets a manager deactivate their own employees, freeing their keys', () => {
+    const db = ok(manageUser(freeSeed(), 'MGR101', 'EMP101', 'deactivate', now))
+    expect(findUser(db, 'EMP101')?.status).toBe('deactivated')
+    expect(findKey(db, 'CFB-VLT-B')?.assignedIds).toEqual(['EMP102'])
+    expect(checkOut(db, 'EMP101', 'CFB-ATM-01', now).ok).toBe(false)
+    expect(findUser(ok(manageUser(db, 'MGR101', 'EMP101', 'reactivate', now)), 'EMP101')?.status).toBe('active')
+  })
+
+  it('blocks deactivating someone who holds a key or has an offer', () => {
+    expect(manageUser(seed(), 'MGR101', 'EMP102', 'deactivate', now).ok).toBe(false)
+    expect(manageUser(seed(), 'MGR101', 'EMP101', 'deactivate', now).ok).toBe(false)
+  })
+
+  it('keeps each role to its own people', () => {
+    expect(manageUser(seed(), 'MGR201', 'EMP102', 'deactivate', now).ok).toBe(false)
+    expect(manageUser(seed(), 'EMP101', 'EMP102', 'deactivate', now).ok).toBe(false)
     expect(manageUser(seed(), 'ADM001', 'EMP102', 'deactivate', now).ok).toBe(false)
-    expect(retireKey(seed(), 'ADM001', 'CFB-VLT-A', now).ok).toBe(false)
+    expect(manageUser(seed(), 'MGR101', 'MGR201', 'deactivate', now).ok).toBe(false)
+    expect(findUser(ok(manageUser(seed(), 'ADM001', 'MGR101', 'deactivate', now)), 'MGR101')?.status).toBe('deactivated')
   })
 
-  it('keeps employees out of admin actions', () => {
-    expect(manageUser(seed(), 'EMP101', 'EMP104', 'approve', now).ok).toBe(false)
+  it('lets a person change their own password', () => {
+    expect(changePassword(seed(), 'EMP101', 'wrong-one', 'NewPassword1', now).ok).toBe(false)
+    expect(changePassword(seed(), 'EMP101', 'Staff@123', 'short', now).ok).toBe(false)
+    expect(changePassword(seed(), 'EMP101', 'Staff@123', 'Staff@123', now).ok).toBe(false)
+    const db = ok(changePassword(seed(), 'EMP101', 'Staff@123', 'NewPassword1', now))
+    expect(findUser(db, 'EMP101')?.password).toBe('NewPassword1')
+    expect(db.events[0]).toMatchObject({ type: 'password-changed', actorId: 'EMP101' })
   })
 })

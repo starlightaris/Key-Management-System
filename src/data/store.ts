@@ -8,7 +8,7 @@ import { expireTransfers, type Result } from './rules'
 import { createSeed } from './seed'
 import type { DB, User } from './types'
 
-const DB_KEY = 'keytrack.db.v5'
+const DB_KEY = 'keytrack.db.v6'
 const SESSION_KEY = 'keytrack.session'
 
 const listeners = new Set<() => void>()
@@ -93,9 +93,7 @@ function setSession(id: string | null) {
 export function signIn(staffNo: string, password: string): string | null {
   const user = db.users.find((u) => u.staffNo === staffNo.trim().toUpperCase())
   if (!user || user.password !== password) return 'Staff ID or password is incorrect.'
-  if (user.status === 'pending') return 'Your registration is still waiting for Head Office approval.'
-  if (user.status === 'rejected') return 'Your registration was not approved. Contact Head Office.'
-  if (user.status === 'deactivated') return 'This account has been deactivated.'
+  if (user.status === 'deactivated') return 'This account has been deactivated. Contact your branch manager.'
   setSession(user.id)
   return null
 }

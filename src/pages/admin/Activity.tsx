@@ -1,14 +1,16 @@
 import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { PageHead } from '../../components/ui'
-import { useDB, useNow } from '../../data/store'
+import { useCurrentUser, useDB, useNow } from '../../data/store'
 import { findUnit, UNITS } from '../../data/units'
 import { downloadCsv, eventUnit, logToCsv } from '../../lib/csv'
 import { describeEvent, formatWhen } from '../../lib/format'
 
 export function Activity() {
   const db = useDB()
+  const user = useCurrentUser()!
   const now = useNow()
+  const isManager = user.role === 'manager'
   const [search, setSearch] = useState('')
   const [unit, setUnit] = useState('')
 
@@ -18,7 +20,7 @@ export function Activity() {
       return { event: e, unit: eventUnit(db, e), text: describeEvent(db, e) }
     })
     .filter(
-      (r) => (!unit || r.unit === unit) && (!query || r.text.toLowerCase().includes(query)),
+      (r) => (!isManager || r.unit === user.unit) && (!unit || r.unit === unit) && (!query || r.text.toLowerCase().includes(query)),
     )
 
   /** Exports what is on screen, so the search and branch filters apply. */
@@ -49,19 +51,21 @@ export function Activity() {
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search activity"
           />
-          <select
-            className="input"
-            value={unit}
-            onChange={(e) => setUnit(e.target.value)}
-            aria-label="Filter by branch"
-          >
-            <option value="">All branches</option>
-            {UNITS.map((u) => (
-              <option key={u.code} value={u.code}>
-                {u.name}
-              </option>
-            ))}
-          </select>
+          {!isManager && (
+            <select
+              className="input"
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+              aria-label="Filter by branch"
+            >
+              <option value="">All branches</option>
+              {UNITS.map((u) => (
+                <option key={u.code} value={u.code}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div className="panel">

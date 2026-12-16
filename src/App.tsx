@@ -6,10 +6,9 @@ import { Activity } from './pages/admin/Activity'
 import { Keys } from './pages/admin/Keys'
 import { Overview } from './pages/admin/Overview'
 import { Users } from './pages/admin/Users'
-import { BranchKeys } from './pages/employee/BranchKeys'
+import { History } from './pages/employee/History'
 import { MyKeys } from './pages/employee/MyKeys'
-import { Requests } from './pages/employee/Requests'
-import { Register } from './pages/Register'
+import { Account } from './pages/Account'
 import { SignIn } from './pages/SignIn'
 import { Tags } from './pages/Tags'
 
@@ -20,20 +19,20 @@ function SignedIn() {
   return (
     <AppShell key={user.id}>
       <Routes>
-        {user.role === 'admin' ? (
+        {user.role === 'employee' ? (
+          <>
+            <Route path="/" element={<MyKeys />} />
+            <Route path="/history" element={<History />} />
+          </>
+        ) : (
           <>
             <Route path="/" element={<Overview />} />
             <Route path="/keys" element={<Keys />} />
             <Route path="/users" element={<Users />} />
             <Route path="/activity" element={<Activity />} />
           </>
-        ) : (
-          <>
-            <Route path="/" element={<MyKeys />} />
-            <Route path="/branch" element={<BranchKeys />} />
-            <Route path="/requests" element={<Requests />} />
-          </>
         )}
+        <Route path="/account" element={<Account />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppShell>
@@ -46,7 +45,6 @@ export function App() {
       <HashRouter>
         <Routes>
           <Route path="/signin" element={<SignIn />} />
-          <Route path="/register" element={<Register />} />
           <Route path="/tags" element={<Tags />} />
           <Route path="*" element={<SignedIn />} />
         </Routes>

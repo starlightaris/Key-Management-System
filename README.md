@@ -21,13 +21,30 @@ Demo values only. The sign-in screen can fill them in for you.
 
 | Staff ID | Password    | Who                          |
 | -------- | ----------- | ---------------------------- |
-| ADM001   | `Admin@123` | Admin, Head Office           |
-| EMP101   | `Staff@123` | Nadia Perera, Colombo Fort    |
-| EMP102   | `Staff@123` | Kasun Silva, Colombo Fort     |
-| EMP103   | `Staff@123` | Amara Fernando, Colombo Fort  |
-| EMP201   | `Staff@123` | Dinesh Kumar, Kandy       |
-| EMP202   | `Staff@123` | Farah Nazeer, Kandy       |
-| EMP104   | `Staff@123` | Waiting for approval         |
+| ADM001   | `Admin@123`   | Head Office                  |
+| MGR101   | `Manager@123` | Branch manager, Colombo Fort |
+| MGR201   | `Manager@123` | Branch manager, Kandy        |
+| EMP101   | `Staff@123`   | Nadia Perera, Colombo Fort   |
+| EMP102   | `Staff@123`   | Kasun Silva, Colombo Fort    |
+| EMP103   | `Staff@123`   | Amara Fernando, Colombo Fort |
+| EMP201   | `Staff@123`   | Dinesh Kumar, Kandy          |
+| EMP202   | `Staff@123`   | Farah Nazeer, Kandy          |
+
+## Roles
+
+- **Employee:** signs in, changes their password, takes and returns the keys assigned to
+  them, and hands a key to its other assigned people. They see only their own keys and a
+  history of those keys, not where the branch's other keys are. The transfer list shows everyone in
+  the branch and highlights the assigned partner. Choosing anyone else turns the button into
+  **Request approval**, which goes to the branch manager.
+- **Branch manager** (one branch): creates employee accounts, deactivates or reactivates
+  them, creates keys, chooses who each key is assigned to, and approves or rejects handovers
+  outside the assigned people. Managers do not handle keys.
+- **Head Office:** read-only overview, keys, people and activity log across every branch.
+  Creates branch managers and can deactivate them.
+
+There is no self sign-up. Accounts exist only because a manager or Head Office created them,
+with a starting password they hand over.
 
 ## Test QR codes
 
@@ -38,14 +55,14 @@ The app shows only the QR and key name. The codes below are the image file names
 
 | Code         | Key               | Starting state                      |
 | ------------ | ----------------- | ----------------------------------- |
-| CFB-VLT-A  | Main Vault Key A  | Held by EMP102                      |
-| CFB-VLT-B  | Main Vault Key B  | In storage                          |
-| CFB-CSH-01 | Cash Cabinet      | EMP103 is transferring it to EMP101 |
-| CFB-ATM-01 | ATM Cassette Room | In storage                          |
-| CFB-ENT-01 | Front Entrance    | In storage                          |
-| KDY-VLT-A  | Vault Key A       | Held by EMP202                      |
-| KDY-VLT-B  | Vault Key B       | In storage                          |
-| KDY-ENT-01 | Front Entrance    | Held by EMP201                      |
+| CFB-VLT-A  | Main Vault Key A  | Held by EMP102. Assigned: EMP101, EMP102 |
+| CFB-VLT-B  | Main Vault Key B  | In storage. Assigned: EMP101, EMP102     |
+| CFB-CSH-01 | Cash Cabinet      | EMP103 is transferring it to EMP101. Assigned: EMP103, EMP101 |
+| CFB-ATM-01 | ATM Cassette Room | In storage. Assigned: EMP101, EMP103     |
+| CFB-ENT-01 | Front Entrance    | In storage. Assigned: EMP102, EMP103     |
+| KDY-VLT-A  | Vault Key A       | Held by EMP202. Assigned: EMP201, EMP202 |
+| KDY-VLT-B  | Vault Key B       | In storage. Assigned: EMP201, EMP202     |
+| KDY-ENT-01 | Front Entrance    | Held by EMP201. Assigned: EMP201, EMP202 |
 
 Hold the QR up to the webcam from your phone, or print it at 4 cm or larger. Scanning
 is the only way to check a key in or out, so have one of these ready.
@@ -56,10 +73,16 @@ Open two tabs: each tab has its own sign-in, and both share the same data.
 
 1. **Accept a handover.** As EMP101, press Take key, show the Cash Cabinet QR, then Accept.
    The sample handover expires 10 minutes after a reset, so reset just before.
-2. **One key at a time.** After accepting, press Take key and show the ATM Cassette Room QR. Taking it is refused.
-3. **New user.** Request access, then approve it as ADM001.
-4. **New key.** As an employee, request a key. As ADM001, approve it and print its tag.
-5. **Accountability.** As ADM001, open Overview, then any key to see its history.
+2. **One key at a time.** After accepting, press Take key and show the ATM Cassette Room QR.
+   Taking it is refused.
+3. **Assigned people only.** Open Cash Cabinet, press Transfer. Amara is highlighted as the
+   assigned partner. Pick Kasun and the button becomes Request approval.
+4. **Manager approval.** Sign in as MGR101. The request is on Overview. Approve it, then
+   accept as EMP102 by scanning the key.
+5. **New employee.** As MGR101, open Employees, create one, then sign in as them and change
+   the password under Account.
+6. **New key.** As MGR101, open Keys, create one and tick who it is assigned to, then print its tag.
+7. **Audit.** As ADM001, open Overview, Keys and Activity. Everything is view only.
 
 **Reset demo data** on the sign-in screen restores the starting state.
 
@@ -80,7 +103,9 @@ file to add or rename a branch. The abbreviation starts each key code.
   Change `TRANSFER_MINUTES` in `src/data/rules.ts` to adjust it.
 - Taking, returning and accepting a key need the QR scanned by the camera.
 - One person holds one key at a time. An unanswered handover offer counts as a key.
-- A user holding a key cannot be deactivated.
+- A key can be taken only by the people it is assigned to, and handed directly only to them.
+  Anyone else needs the branch manager's approval first.
+- A user holding a key cannot be deactivated. Deactivating someone removes them from every key.
 - Employees handle only their own branch's keys.
 
 ## Hosting

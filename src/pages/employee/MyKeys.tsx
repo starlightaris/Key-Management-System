@@ -18,6 +18,7 @@ export function MyKeys() {
 
   const held = db.keys.filter((k) => k.holderId === user.id)
   const offered = db.keys.filter((k) => k.transferToId === user.id)
+  const assigned = db.keys.filter((k) => k.status === 'active' && k.assignedIds.includes(user.id))
 
   return (
     <div className="page">
@@ -70,7 +71,12 @@ export function MyKeys() {
         <h2>Keys with you ({held.length})</h2>
         <div className="panel">
           {held.length === 0 ? (
-            <p className="empty">You have no keys. Press Take key to collect one.</p>
+            <p className="empty">
+              You have no keys.{' '}
+              {assigned.length
+                ? `Assigned to you: ${assigned.map((k) => k.name).join(', ')}.`
+                : 'No keys are assigned to you yet. Ask your branch manager.'}
+            </p>
           ) : (
             <ul className="list">
               {held.map((k) => {
@@ -88,6 +94,7 @@ export function MyKeys() {
                             · offered to {userName(db, k.transferToId)} · <TimeLeft item={k} />
                           </>
                         )}
+                        {k.requestToId && ` · waiting for manager approval to hand to ${userName(db, k.requestToId)}`}
                         {latest?.type === 'transfer-expired' &&
                           ` · handover to ${userName(db, latest.subjectId)} expired`}
                       </span>

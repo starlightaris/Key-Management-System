@@ -9,7 +9,10 @@ export function Tags() {
   const user = useCurrentUser()
   const [params] = useSearchParams()
   const only = params.get('code')
-  const keys = db.keys.filter((k) => k.status === 'active' && (!only || k.code === only))
+  const keys = db.keys.filter(
+    (k) =>
+      k.status === 'active' && (!only || k.code === only) && (user?.role !== 'manager' || k.unit === user.unit),
+  )
 
   return (
     <div className="sheet">
@@ -19,7 +22,7 @@ export function Tags() {
           <p>Scan from this screen with another device’s camera, or print and attach to the key.</p>
         </div>
         <div className="row-actions">
-          <Link className="btn" to={user ? (user.role === 'admin' ? '/keys' : '/') : '/signin'}>
+          <Link className="btn" to={user ? (user.role === 'employee' ? '/' : '/keys') : '/signin'}>
             Back
           </Link>
           <button type="button" className="btn btn-primary" onClick={() => window.print()}>
